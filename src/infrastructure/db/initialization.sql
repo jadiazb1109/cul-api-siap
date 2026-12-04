@@ -1,0 +1,8 @@
+CREATE DATABASE culplatform;
+CREATE USER siapusr WITH ENCRYPTED PASSWORD 'secret';
+GRANT ALL PRIVILEGES ON DATABASE culplatform TO siapusr;
+
+\connect culplatform
+
+CREATE EXTENSION IF NOT EXISTS postgis;
+GRANT USAGE, CREATE ON SCHEMA public TO siapusr;
