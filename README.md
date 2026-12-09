@@ -41,7 +41,7 @@ autenticación.
 ## Requisitos e instalación
 
 Para desarrollo local se necesita Node.js 22 o superior y PostgreSQL accesible.
-Para ejecutar los contenedores se necesita Docker Compose o Podman Compose.
+Para ejecutar los contenedores se necesita Docker Compose.
 Desde la raíz del proyecto, instalar las dependencias con:
 
 ```bash
@@ -53,21 +53,20 @@ npm ci
 El archivo `compose.yaml` inicia la API y PostgreSQL con PostGIS:
 
 ```bash
-# Construir e iniciar con Podman
-podman compose up --build
+# Construir e iniciar con Docker
+docker compose up --build
 
 # Detener y retirar los contenedores y la red
-podman compose down
+docker compose down
 ```
 
-También se pueden usar los comandos equivalentes `docker compose up --build` y
-`docker compose down`. La API está disponible en `http://localhost:3000` y
-PostgreSQL se publica en el puerto 5432.
+Compose toma `API_PORT` y `DB_PORT` del archivo `.env` para publicar los puertos
+de la API y PostgreSQL. También toma `NODE_ENV`, `DB_USERNAME`, `DB_PASSWORD`,
+`DB_NAME`, `DB_POSTGRES_USER`, `DB_POSTGRES_PASSWORD` y `DB_POSTGRES_DB`.
+Dentro de la red de contenedores, la API se conecta a PostgreSQL en
+`cul-siap-db:5432` y escucha en el puerto 3000.
 
-Compose configura las variables de conexión del contenedor de la API
-directamente; estas prevalecen sobre los valores del archivo `.env`. El puerto
-publicado de la API también está fijado en Compose. El archivo actual contiene
-credenciales de desarrollo, expone PostgreSQL y no define un volumen nombrado
+La configuración actual expone PostgreSQL y no define un volumen nombrado
 para los datos; no es una configuración de producción. Configurar credenciales
 seguras y persistencia antes de un despliegue. Hacer una copia de seguridad antes
 de retirar o recrear contenedores que tengan información necesaria.
@@ -106,38 +105,5 @@ configurarse también el `search_path` de PostgreSQL.
 No hay scripts npm configurados para generar, crear, ejecutar o revertir
 migraciones manualmente.
 
-## Pruebas y Pub/Sub
 
-Actualmente no hay scripts npm de pruebas ni servicios o configuración de
-Pub/Sub en este proyecto.
-
-## API pública
-
-| Método | Ruta | Resultado |
-| --- | --- | --- |
-| GET | `/general/tipos-solicitud-activos` | Lista únicamente los tipos activos, ordenados por ID |
-
-## Administración de tipos de solicitud
-
-El controlador principal está destinado a requerir autenticación, pero esta
-todavía no está implementada: cualquier cliente que alcance la API puede usar
-las siguientes rutas. No exponerlas en producción sin controles de acceso.
-
-| Método | Ruta | Resultado |
-| --- | --- | --- |
-| GET | `/tipos-solicitud` | Lista ordenada por ID |
-| GET | `/tipos-solicitud-activos` | Lista únicamente los tipos activos, ordenados por ID |
-| GET | `/tipos-solicitud/:id` | Un registro |
-| POST | `/tipos-solicitud` | Crea un registro; 201 |
-| PUT | `/tipos-solicitud/:id` | Actualiza la descripción y, opcionalmente, el estado |
-| DELETE | `/tipos-solicitud/:id` | Elimina el registro; 204 |
-
-Para POST y PUT enviar JSON, por ejemplo `{"descripcion":"OTRA","activo":true}`.
-El ID es autoincremental; la descripción es obligatoria, única y admite hasta
-200 caracteres. Se eliminan espacios al principio y al final; la comparación
-distingue mayúsculas de minúsculas. `activo` es opcional: al crear es `true` por
-defecto y al actualizar se conserva si se omite. `created_at` y `updated_at` se
-asignan automáticamente.
-Se responde con 400 para datos inválidos, 404 para un ID inexistente y 409 para
-una descripción duplicada.
 
