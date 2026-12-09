@@ -16,7 +16,7 @@ jobs:
           if [ "${{ github.ref_name }}" = "main" ]; then
             echo "app_dir=/opt/proyectos/prod/cul/cul-api-siap-prod" >> "$GITHUB_OUTPUT"
             echo "branch=main" >> "$GITHUB_OUTPUT"
-          else if [ "${{ github.ref_name }}" = "develop" ]; then
+          elseif [ "${{ github.ref_name }}" = "develop" ]; then
             echo "app_dir=/opt/proyectos/dev/cul/cul-api-siap-dev" >> "$GITHUB_OUTPUT"
             echo "branch=develop" >> "$GITHUB_OUTPUT"
           fi
