@@ -105,38 +105,5 @@ configurarse también el `search_path` de PostgreSQL.
 No hay scripts npm configurados para generar, crear, ejecutar o revertir
 migraciones manualmente.
 
-## Pruebas y Pub/Sub
 
-Actualmente no hay scripts npm de pruebas ni servicios o configuración de
-Pub/Sub en este proyecto.
-
-## API pública
-
-| Método | Ruta | Resultado |
-| --- | --- | --- |
-| GET | `/general/tipos-solicitud-activos` | Lista únicamente los tipos activos, ordenados por ID |
-
-## Administración de tipos de solicitud
-
-El controlador principal está destinado a requerir autenticación, pero esta
-todavía no está implementada: cualquier cliente que alcance la API puede usar
-las siguientes rutas. No exponerlas en producción sin controles de acceso.
-
-| Método | Ruta | Resultado |
-| --- | --- | --- |
-| GET | `/tipos-solicitud` | Lista ordenada por ID |
-| GET | `/tipos-solicitud-activos` | Lista únicamente los tipos activos, ordenados por ID |
-| GET | `/tipos-solicitud/:id` | Un registro |
-| POST | `/tipos-solicitud` | Crea un registro; 201 |
-| PUT | `/tipos-solicitud/:id` | Actualiza la descripción y, opcionalmente, el estado |
-| DELETE | `/tipos-solicitud/:id` | Elimina el registro; 204 |
-
-Para POST y PUT enviar JSON, por ejemplo `{"descripcion":"OTRA","activo":true}`.
-El ID es autoincremental; la descripción es obligatoria, única y admite hasta
-200 caracteres. Se eliminan espacios al principio y al final; la comparación
-distingue mayúsculas de minúsculas. `activo` es opcional: al crear es `true` por
-defecto y al actualizar se conserva si se omite. `created_at` y `updated_at` se
-asignan automáticamente.
-Se responde con 400 para datos inválidos, 404 para un ID inexistente y 409 para
-una descripción duplicada.
 
