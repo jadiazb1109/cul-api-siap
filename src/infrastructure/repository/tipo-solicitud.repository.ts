@@ -48,12 +48,6 @@ export class TipoSolicitudRepository implements TipoSolicitudRepositoryPort {
       throw error;
     }
   }
-
-  async eliminar(id: number): Promise<boolean> {
-    const resultado = await this.repository.delete(id);
-    return (resultado.affected ?? 0) > 0;
-  }
-
   private lanzarSiDuplicado(error: unknown): void {
     if (error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23505') {
       throw new RegistroDuplicadoError('Ya existe un tipo de solicitud con esa descripción');

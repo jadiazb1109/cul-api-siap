@@ -20,3 +20,9 @@ export class TipoSolicitudIdDto {
   @Max(2147483647)
   id: number;
 }
+
+export class TipoSolicitudRespuestaDto {
+  id: number;
+  descripcion: string;
+  activo: boolean;
+}

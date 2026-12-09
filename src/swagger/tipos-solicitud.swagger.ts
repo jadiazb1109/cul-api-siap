@@ -4,7 +4,6 @@ import {
   ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
-  ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -14,13 +13,11 @@ import {
 
 const tipoSolicitudSchema = {
   type: 'object' as const,
-  required: ['id', 'descripcion', 'activo', 'created_at', 'updated_at'],
+  required: ['id', 'descripcion', 'activo'],
   properties: {
     id: { type: 'integer' as const, example: 1 },
     descripcion: { type: 'string' as const, example: 'VOLUNTARIA' },
     activo: { type: 'boolean' as const, example: true },
-    created_at: { type: 'string' as const, format: 'date-time' },
-    updated_at: { type: 'string' as const, format: 'date-time' },
   },
 };
 
@@ -81,10 +78,3 @@ export const ApiActualizarTipoSolicitud = () => applyDecorators(
   ApiConflictResponse({ description: 'La descripción ya existe' }),
 );
 
-export const ApiEliminarTipoSolicitud = () => applyDecorators(
-  ApiOperation({ summary: 'Eliminar un tipo de solicitud' }),
-  idParam(),
-  ApiNoContentResponse({ description: 'Tipo de solicitud eliminado' }),
-  ApiBadRequestResponse({ description: 'ID inválido' }),
-  ApiNotFoundResponse({ description: 'Tipo de solicitud no encontrado' }),
-);
