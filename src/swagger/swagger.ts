@@ -3,10 +3,10 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 export function configurarSwagger(app: INestApplication): void {
 
-  const ambiente = process.env.NODE_ENV ?? 'LOCAL';
+  const ambiente = (process.env.NODE_ENV ?? 'LOCAL').toUpperCase();
 
   const config = new DocumentBuilder()
-    .setTitle('API - SIAP')
+    .setTitle(`Swagger UI - ${ambiente} - API - SIAP`)
     .setDescription(
       `API de sistema integral de asesoría psicológica. Ambiente: ${ambiente}`,
     )
@@ -14,5 +14,7 @@ export function configurarSwagger(app: INestApplication): void {
     .build();
 
   const documento = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, documento);
+  SwaggerModule.setup('api/docs', app, documento, {
+    customSiteTitle: `${ambiente} - SIAP - API - Swagger UI`,
+  });
 }
