@@ -1,0 +1,38 @@
+name: Deploy Dev and Prod to VPS
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure target folder and branch
+        id: target
+        run: |
+          if [ "${{ github.ref_name }}" = "main" ]; then
+            echo "app_dir=/opt/proyectos/prod/cul/cul-api-siap-prod" >> "$GITHUB_OUTPUT"
+            echo "branch=main" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.ref_name }}" = "develop" ]; then
+            echo "app_dir=/opt/proyectos/dev/cul/cul-api-siap-dev" >> "$GITHUB_OUTPUT"
+            echo "branch=develop" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.1.0
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          passphrase: ${{ secrets.VPS_SSH_PASSPHRASE }}
+          script: |
+            set -e
+            cd "${{ steps.target.outputs.app_dir }}"
+            git fetch origin "${{ steps.target.outputs.branch }}"
+            git checkout "${{ steps.target.outputs.branch }}"
+            git reset --hard "origin/${{ steps.target.outputs.branch }}"
+            docker compose up -d --build
+            docker image prune -f

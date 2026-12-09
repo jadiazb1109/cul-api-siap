@@ -1,12 +1,19 @@
 services:
-  postgresd:
+  cul-siap-db:
     image: postgis/postgis:18-3.7
     ports:
-      - "5432:5432"
+      - "${DB_PORT}:5432"
     environment:
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=secret
-      - POSTGRES_DB=postgres
+      - POSTGRES_USER=${DB_POSTGRES_USER}
+      - POSTGRES_PASSWORD=${DB_POSTGRES_PASSWORD}
+      - POSTGRES_DB=${DB_POSTGRES_DB}
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+    command:
+      - postgres
+      - -c
+      - timezone=America/Bogota
     volumes:
      - ./src/infrastructure/db/initialization.sql:/docker-entrypoint-initdb.d/initialization.sql
     networks:
@@ -16,16 +23,16 @@ services:
     image: cul-siap-api:0
     build: .
     ports:
-      - "3000:3000"
+      - "${API_PORT}:3000"
     environment:
-      - NODE_ENV=development
-      - DB_HOST=postgresd
+      - NODE_ENV=${NODE_ENV}
+      - DB_HOST=cul-siap-db
       - DB_PORT=5432
-      - DB_USERNAME=siapusr
-      - DB_PASSWORD=secret
-      - DB_NAME=culplatform
+      - DB_USERNAME=${DB_USERNAME}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
     depends_on:
-      postgresd:
+      cul-siap-db:
         condition: service_started
     networks:
       - intranet
