@@ -32,6 +32,12 @@ de documentación en `src/swagger` y aplicarlos en su controlador.
 Los errores comunes de recurso inexistente y registro duplicado se traducen
 globalmente a respuestas HTTP 404 y 409, respectivamente.
 
+La política CORS permite `localhost` por HTTP o HTTPS en cualquier puerto,
+además de `http://2.24.87.63`, `https://2.24.87.63`, `http://erp-soft.dev`
+y `https://erp-soft.dev` sin puertos adicionales. CORS limita el acceso desde
+navegadores; no bloquea clientes que no lo implementan ni reemplaza la
+autenticación.
+
 ## Requisitos e instalación
 
 Para desarrollo local se necesita Node.js 22 o superior y PostgreSQL accesible.

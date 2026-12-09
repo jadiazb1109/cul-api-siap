@@ -2,9 +2,14 @@ import { INestApplication } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 export function configurarSwagger(app: INestApplication): void {
+
+  const ambiente = process.env.NODE_ENV ?? 'LOCAL';
+
   const config = new DocumentBuilder()
     .setTitle('API - SIAP')
-    .setDescription('API de sistema integral de asesoría psicológica')
+    .setDescription(
+      `API de sistema integral de asesoría psicológica. Ambiente: ${ambiente}`,
+    )
     .setVersion('1.0.1')
     .build();
 
