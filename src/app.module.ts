@@ -8,6 +8,7 @@ import { TipoSolicitudEntity } from './infrastructure/db/entities/tipo-solicitud
 import { dataSource } from './infrastructure/db/postgres';
 import { TipoSolicitudRepository } from './infrastructure/repository/tipo-solicitud.repository';
 import { GeneralController } from './routes/general.controller';
+import { HealthController } from './routes/health.controller';
 import { TiposSolicitudController } from './routes/tipos-solicitud.controller';
 
 @Module({
@@ -18,7 +19,7 @@ import { TiposSolicitudController } from './routes/tipos-solicitud.controller';
     }),
     TypeOrmModule.forFeature([TipoSolicitudEntity]),
   ],
-  controllers: [GeneralController, TiposSolicitudController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController],
   providers: [
     TiposSolicitudUseCase,
     { provide: APP_FILTER, useClass: AplicacionExceptionFilter },
