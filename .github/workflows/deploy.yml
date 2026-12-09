@@ -14,10 +14,10 @@ jobs:
         id: target
         run: |
           if [ "${{ github.ref_name }}" = "main" ]; then
-            echo "app_dir=/opt/proyectos/prod/cul" >> "$GITHUB_OUTPUT"
+            echo "app_dir=/opt/proyectos/prod/cul/cul-api-siap" >> "$GITHUB_OUTPUT"
             echo "branch=main" >> "$GITHUB_OUTPUT"
           else
-            echo "app_dir=/opt/proyectos/dev/cul" >> "$GITHUB_OUTPUT"
+            echo "app_dir=/opt/proyectos/dev/cul/cul-api-siap" >> "$GITHUB_OUTPUT"
             echo "branch=develop" >> "$GITHUB_OUTPUT"
           fi
 
