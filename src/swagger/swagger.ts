@@ -11,6 +11,15 @@ export function configurarSwagger(app: INestApplication): void {
       `API de sistema integral de asesoría psicológica. Ambiente: ${ambiente}`,
     )
     .setVersion('1.0.1')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Ingrese el token obtenido de POST /auth/login',
+      },
+      'bearer',
+    )
     .build();
 
   const documento = SwaggerModule.createDocument(app, config);

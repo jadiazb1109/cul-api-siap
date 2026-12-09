@@ -105,5 +105,9 @@ configurarse también el `search_path` de PostgreSQL.
 No hay scripts npm configurados para generar, crear, ejecutar o revertir
 migraciones manualmente.
 
+## Autenticación JWT
+
+Configurar `JWT_SECRET` y opcionalmente `JWT_EXPIRES_IN` (por defecto `1h`).
+
 
 

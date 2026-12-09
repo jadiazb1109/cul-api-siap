@@ -14,5 +14,4 @@ export interface TipoSolicitudRepository {
   buscar(id: number): Promise<TipoSolicitud | null>;
   crear(descripcion: string, activo?: boolean): Promise<TipoSolicitud>;
   actualizar(id: number, descripcion: string, activo?: boolean): Promise<TipoSolicitud | null>;
-  eliminar(id: number): Promise<boolean>;
 }

@@ -31,10 +31,4 @@ export class TiposSolicitudUseCase {
     if (!tipo) throw new RecursoNoEncontradoError('Tipo de solicitud no encontrado');
     return tipo;
   }
-
-  async eliminar(id: number): Promise<void> {
-    if (!(await this.repository.eliminar(id))) {
-      throw new RecursoNoEncontradoError('Tipo de solicitud no encontrado');
-    }
-  }
 }

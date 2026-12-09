@@ -1,11 +1,12 @@
-import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { TiposSolicitudUseCase } from '../application/tipos-solicitud.use-case';
-import { TipoSolicitudDto, TipoSolicitudIdDto } from './dto/tipo-solicitud.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { TipoSolicitudDto, TipoSolicitudIdDto, TipoSolicitudRespuestaDto } from './dto/tipo-solicitud.dto';
 import {
   ApiActualizarTipoSolicitud,
   ApiBuscarTipoSolicitud,
   ApiCrearTipoSolicitud,
-  ApiEliminarTipoSolicitud,
   ApiListarTiposSolicitud,
   ApiListarTiposSolicitudActivos,
   ApiTiposSolicitud,
@@ -13,43 +14,48 @@ import {
 
 @Controller()
 @ApiTiposSolicitud()
+@ApiBearerAuth('bearer')
+@ApiUnauthorizedResponse({ description: 'Token no proporcionado, inválido o expirado' })
+@UseGuards(JwtAuthGuard)
 export class TiposSolicitudController {
   constructor(private readonly useCase: TiposSolicitudUseCase) {}
 
   @Get('tipos-solicitud')
   @ApiListarTiposSolicitud()
-  listar() {
-    return this.useCase.listar();
+  async listar(): Promise<TipoSolicitudRespuestaDto[]> {
+    const tipos = await this.useCase.listar();
+    return tipos.map(({ id, descripcion, activo }) => ({ id, descripcion, activo }));
   }
 
   @Get('tipos-solicitud-activos')
   @ApiListarTiposSolicitudActivos()
-  listarActivos() {
-    return this.useCase.listarActivos();
+  async listarActivos(): Promise<TipoSolicitudRespuestaDto[]> {
+    const tipos = await this.useCase.listarActivos();
+    return tipos.map(({ id, descripcion, activo }) => ({ id, descripcion, activo }));
   }
 
   @Get('tipos-solicitud/:id')
   @ApiBuscarTipoSolicitud()
-  buscar(@Param() params: TipoSolicitudIdDto) {
-    return this.useCase.buscar(params.id);
+  async buscar(@Param() params: TipoSolicitudIdDto): Promise<TipoSolicitudRespuestaDto> {
+    const { id, descripcion, activo } = await this.useCase.buscar(params.id);
+    return { id, descripcion, activo };
   }
 
   @Post('tipos-solicitud')
   @ApiCrearTipoSolicitud()
-  crear(@Body() dto: TipoSolicitudDto) {
-    return this.useCase.crear(dto.descripcion, dto.activo);
+  async crear(@Body() dto: TipoSolicitudDto): Promise<TipoSolicitudRespuestaDto> {
+    const { id, descripcion, activo } = await this.useCase.crear(dto.descripcion, dto.activo);
+    return { id, descripcion, activo };
   }
 
   @Put('tipos-solicitud/:id')
   @ApiActualizarTipoSolicitud()
-  actualizar(@Param() params: TipoSolicitudIdDto, @Body() dto: TipoSolicitudDto) {
-    return this.useCase.actualizar(params.id, dto.descripcion, dto.activo);
+  async actualizar(
+    @Param() params: TipoSolicitudIdDto,
+    @Body() dto: TipoSolicitudDto,
+  ): Promise<TipoSolicitudRespuestaDto> {
+    const { id, descripcion, activo } = await this.useCase.actualizar(params.id, dto.descripcion, dto.activo);
+    return { id, descripcion, activo };
   }
 
-  @Delete('tipos-solicitud/:id')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiEliminarTipoSolicitud()
-  eliminar(@Param() params: TipoSolicitudIdDto) {
-    return this.useCase.eliminar(params.id);
-  }
 }
