@@ -10,6 +10,10 @@ services:
       - DB_USERNAME=${DB_USERNAME}
       - DB_PASSWORD=${DB_PASSWORD}
       - DB_NAME=${DB_NAME}
+    command:
+      - postgres
+      - -c
+      - timezone=America/Bogota
     volumes:
      - ./src/infrastructure/db/initialization.sql:/docker-entrypoint-initdb.d/initialization.sql
     networks:
