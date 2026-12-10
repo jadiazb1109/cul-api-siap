@@ -10,9 +10,18 @@ export function configurarSwagger(app: INestApplication): void {
     .setDescription(
       `API de sistema integral de asesoría psicológica. Ambiente: ${ambiente}`,
     )
-    .setVersion('1.0.1')
-    .addTag('General')
+    .setVersion('1.0.1')    
     .addTag('Health')
+    .addTag('General')    
+    .addTag('Departamentos')  
+    .addTag('Tipos de identificacion')
+    .addTag('Tipos de remision')
+    .addTag('Tipos de solicitud')
+    .addTag('Periodos')
+    .addTag('Poblaciones')
+    .addTag('Programas')
+    .addTag('Roles')
+    .addTag('Usuarios')
     .addBearerAuth(
       {
         type: 'http',
