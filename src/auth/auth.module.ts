@@ -4,7 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import type { StringValue } from 'ms';
 import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
 import { UsuarioSesionEntity } from '../infrastructure/db/entities/usuario-sesion.entity';
-import { AuthController } from './auth.controller';
+import { AuthController } from '../routes/auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 

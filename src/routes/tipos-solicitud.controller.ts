@@ -12,7 +12,7 @@ import {
   ApiTiposSolicitud,
 } from '../swagger/tipos-solicitud.swagger';
 
-@Controller()
+@Controller('admin')
 @ApiTiposSolicitud()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, inválido o expirado' })
