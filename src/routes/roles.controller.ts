@@ -14,6 +14,9 @@ import {
 } from '../swagger/roles.swagger';
 import { UsuariosRolesUseCase } from '../application/usuarios-roles.use-case';
 import { RolIdDto as RolIdParamDto } from './dto/rol.dto';
+import { RolesPermisosUseCase } from '../application/roles-permisos.use-case';
+import { AsignarPermisosDto } from './dto/rol-permiso.dto';
+import { ApiAsignarPermisosRol, ApiListarPermisosRol } from '../swagger/roles-permisos.swagger';
 
 @Controller('admin')
 @ApiRoles()
@@ -24,6 +27,7 @@ export class RolesController {
   constructor(
     private readonly useCase: RolesUseCase,
     private readonly usuariosRolesUseCase: UsuariosRolesUseCase,
+    private readonly rolesPermisosUseCase: RolesPermisosUseCase,
   ) {}
 
   @Get('roles')
@@ -68,5 +72,17 @@ export class RolesController {
   @ApiListarUsuariosRol()
   async listarUsuarios(@Param() params: RolIdParamDto) {
     return this.usuariosRolesUseCase.listarUsuariosPorRol(params.id);
+  }
+
+  @Get('roles/:id/permisos')
+  @ApiListarPermisosRol()
+  listarPermisos(@Param() params: RolIdParamDto) {
+    return this.rolesPermisosUseCase.listarPermisosPorRol(params.id);
+  }
+
+  @Post('roles/:id/permisos/asignar')
+  @ApiAsignarPermisosRol()
+  asignarPermisos(@Param() params: RolIdParamDto, @Body() dto: AsignarPermisosDto) {
+    return this.rolesPermisosUseCase.asignarPermisos(params.id, dto.permiso_ids);
   }
 }

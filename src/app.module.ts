@@ -53,6 +53,11 @@ import { UsuarioRolEntity } from './infrastructure/db/entities/usuario-rol.entit
 import { UsuariosRolesUseCase } from './application/usuarios-roles.use-case';
 import { UsuariosController } from './routes/usuarios.controller';
 import { UsuariosUseCase } from './application/usuarios.use-case';
+import { PaginaEntity } from './infrastructure/db/entities/pagina.entity';
+import { PermisoEntity } from './infrastructure/db/entities/permiso.entity';
+import { RolPermisoEntity } from './infrastructure/db/entities/rol-permiso.entity';
+import { RolesPermisosUseCase } from './application/roles-permisos.use-case';
+import { PermisosController } from './routes/permisos.controller';
 
 @Module({
   imports: [
@@ -60,10 +65,10 @@ import { UsuariosUseCase } from './application/usuarios.use-case';
       useFactory: () => dataSource.options,
       dataSourceFactory: () => dataSource.initialize(),
     }),
-    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, LogEntity]),
+    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, TiposIdentificacionController, RolesController, UsuariosController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -75,6 +80,7 @@ import { UsuariosUseCase } from './application/usuarios.use-case';
     RolesUseCase,
     UsuariosRolesUseCase,
     UsuariosUseCase,
+    RolesPermisosUseCase,
     { provide: APP_FILTER, useClass: AplicacionExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: HttpLogInterceptor },
     { provide: TIPO_SOLICITUD_REPOSITORY, useClass: TipoSolicitudRepository },
