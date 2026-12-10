@@ -14,6 +14,45 @@ import { HealthController } from './routes/health.controller';
 import { TiposSolicitudController } from './routes/tipos-solicitud.controller';
 import { LogEntity } from './infrastructure/db/entities/log.entity';
 import { HttpLogInterceptor } from './common/interceptors/http-log.interceptor';
+import { PeriodoEntity } from './infrastructure/db/entities/periodo.entity';
+import { PeriodoRepository } from './infrastructure/repository/periodo.repository';
+import { PeriodosUseCase } from './application/periodos.use-case';
+import { PERIODO_REPOSITORY } from './domain/periodo';
+import { PeriodosController } from './routes/periodos.controller';
+import { TipoRemisionEntity } from './infrastructure/db/entities/tipo-remision.entity';
+import { TipoRemisionRepository } from './infrastructure/repository/tipo-remision.repository';
+import { TiposRemisionUseCase } from './application/tipos-remision.use-case';
+import { TIPO_REMISION_REPOSITORY } from './domain/tipo-remision';
+import { TiposRemisionController } from './routes/tipos-remision.controller';
+import { PoblacionEntity } from './infrastructure/db/entities/poblacion.entity';
+import { PoblacionRepository } from './infrastructure/repository/poblacion.repository';
+import { PoblacionesUseCase } from './application/poblaciones.use-case';
+import { POBLACION_REPOSITORY } from './domain/poblacion';
+import { PoblacionesController } from './routes/poblaciones.controller';
+import { ProgramaEntity } from './infrastructure/db/entities/programa.entity';
+import { ProgramaRepository } from './infrastructure/repository/programa.repository';
+import { ProgramasUseCase } from './application/programas.use-case';
+import { PROGRAMA_REPOSITORY } from './domain/programa';
+import { ProgramasController } from './routes/programas.controller';
+import { DepartamentoEntity } from './infrastructure/db/entities/departamento.entity';
+import { DepartamentoRepository } from './infrastructure/repository/departamento.repository';
+import { DepartamentosUseCase } from './application/departamentos.use-case';
+import { DEPARTAMENTO_REPOSITORY } from './domain/departamento';
+import { DepartamentosController } from './routes/departamentos.controller';
+import { TipoIdentificacionEntity } from './infrastructure/db/entities/tipo-identificacion.entity';
+import { TipoIdentificacionRepository } from './infrastructure/repository/tipo-identificacion.repository';
+import { TiposIdentificacionUseCase } from './application/tipos-identificacion.use-case';
+import { TIPO_IDENTIFICACION_REPOSITORY } from './domain/tipo-identificacion';
+import { TiposIdentificacionController } from './routes/tipos-identificacion.controller';
+import { RolEntity } from './infrastructure/db/entities/rol.entity';
+import { RolRepository } from './infrastructure/repository/rol.repository';
+import { RolesUseCase } from './application/roles.use-case';
+import { ROL_REPOSITORY } from './domain/rol';
+import { RolesController } from './routes/roles.controller';
+import { UsuarioRolEntity } from './infrastructure/db/entities/usuario-rol.entity';
+import { UsuariosRolesUseCase } from './application/usuarios-roles.use-case';
+import { UsuariosController } from './routes/usuarios.controller';
+import { UsuariosUseCase } from './application/usuarios.use-case';
 
 @Module({
   imports: [
@@ -21,15 +60,31 @@ import { HttpLogInterceptor } from './common/interceptors/http-log.interceptor';
       useFactory: () => dataSource.options,
       dataSourceFactory: () => dataSource.initialize(),
     }),
-    TypeOrmModule.forFeature([TipoSolicitudEntity, UsuarioEntity, LogEntity]),
+    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, TiposIdentificacionController, RolesController, UsuariosController],
   providers: [
     TiposSolicitudUseCase,
+    PeriodosUseCase,
+    TiposRemisionUseCase,
+    PoblacionesUseCase,
+    ProgramasUseCase,
+    DepartamentosUseCase,
+    TiposIdentificacionUseCase,
+    RolesUseCase,
+    UsuariosRolesUseCase,
+    UsuariosUseCase,
     { provide: APP_FILTER, useClass: AplicacionExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: HttpLogInterceptor },
     { provide: TIPO_SOLICITUD_REPOSITORY, useClass: TipoSolicitudRepository },
+    { provide: PERIODO_REPOSITORY, useClass: PeriodoRepository },
+    { provide: TIPO_REMISION_REPOSITORY, useClass: TipoRemisionRepository },
+    { provide: POBLACION_REPOSITORY, useClass: PoblacionRepository },
+    { provide: PROGRAMA_REPOSITORY, useClass: ProgramaRepository },
+    { provide: DEPARTAMENTO_REPOSITORY, useClass: DepartamentoRepository },
+    { provide: TIPO_IDENTIFICACION_REPOSITORY, useClass: TipoIdentificacionRepository },
+    { provide: ROL_REPOSITORY, useClass: RolRepository },
   ],
 })
 export class AppModule {}

@@ -16,7 +16,7 @@ export class CrearLogs1732000000000 implements MigrationInterface {
         user_agent VARCHAR(255) NOT NULL,
         created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         CONSTRAINT fk_logs_usuario FOREIGN KEY (user_id)
-          REFERENCES usuarios(id) ON DELETE SET NULL
+          REFERENCES usuarios(id) ON UPDATE CASCADE ON DELETE RESTRICT
       )
     `);
     await queryRunner.query(`CREATE INDEX idx_logs_created_at ON logs(created_at)`);

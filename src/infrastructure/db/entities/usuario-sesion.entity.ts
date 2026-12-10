@@ -9,7 +9,7 @@ export class UsuarioSesionEntity {
   @Column({ type: 'integer' })
   id_usuario: number;
 
-  @ManyToOne(() => UsuarioEntity, { onDelete: 'RESTRICT' })
+  @ManyToOne(() => UsuarioEntity, { onUpdate: 'CASCADE', onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'id_usuario' })
   usuario: UsuarioEntity;
 

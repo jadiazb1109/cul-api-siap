@@ -9,7 +9,7 @@ export class LogEntity {
   @Column({ type: 'integer', nullable: true })
   user_id: number | null;
 
-  @ManyToOne(() => UsuarioEntity, { nullable: true, onDelete: 'SET NULL' })
+  @ManyToOne(() => UsuarioEntity, { nullable: true, onUpdate: 'CASCADE', onDelete: 'RESTRICT' })
   @JoinColumn({ name: 'user_id' })
   usuario: UsuarioEntity | null;
 
