@@ -18,6 +18,7 @@ export function configurarSwagger(app: INestApplication): void {
     .addTag('Tipos de remision')
     .addTag('Tipos de solicitud')
     .addTag('Periodos')
+    .addTag('Permisos')
     .addTag('Poblaciones')
     .addTag('Programas')
     .addTag('Roles')
