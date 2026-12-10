@@ -1,10 +1,10 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
 import { Request } from 'express';
-import { AuthService, LoginResult } from './auth.service';
-import { LoginDto } from './dto/login.dto';
+import { AuthService, LoginResult } from '../auth/auth.service';
+import { LoginDto } from '../auth/dto/login.dto';
 import { ApiAuth, ApiLogin } from '../swagger/auth.swagger';
 
-@Controller('auth')
+@Controller('general/auth')
 @ApiAuth()
 export class AuthController {
   constructor(private readonly authService: AuthService) {}

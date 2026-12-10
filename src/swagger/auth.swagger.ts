@@ -8,7 +8,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
-export const ApiAuth = () => ApiTags('Autenticación');
+export const ApiAuth = () => ApiTags('General');
 
 export const ApiLogin = () => applyDecorators(
   ApiOperation({ summary: 'Iniciar sesión y obtener un token JWT' }),
