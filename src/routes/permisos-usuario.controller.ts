@@ -1,11 +1,12 @@
 import { Controller, Get, Req, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { Request } from 'express';
 import { PermisosUsuario, PermisosUsuarioUseCase } from '../application/permisos-usuario.use-case';
 import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
+import { ApiUsuarios } from '../swagger/usuarios-roles.swagger';
 
-@Controller('general/auth')
-@ApiTags('General')
+@Controller('admin/usuarios/me')
+@ApiUsuarios()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, inválido o expirado' })
 @UseGuards(JwtAuthGuard)

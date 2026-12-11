@@ -1,0 +1,276 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { EntityManager, Repository } from 'typeorm';
+import { DatosInvalidosError, RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
+import { CargoEntity } from '../infrastructure/db/entities/cargo.entity';
+import { DepartamentoEntity } from '../infrastructure/db/entities/departamento.entity';
+import { MotivoSolicitudEntity } from '../infrastructure/db/entities/motivo-solicitud.entity';
+import { PeriodoEntity } from '../infrastructure/db/entities/periodo.entity';
+import { PoblacionEntity } from '../infrastructure/db/entities/poblacion.entity';
+import { PrioridadEntity } from '../infrastructure/db/entities/prioridad.entity';
+import { ProfesionalEntity } from '../infrastructure/db/entities/profesional.entity';
+import { ProgramaEntity } from '../infrastructure/db/entities/programa.entity';
+import { SolicitudAsesoriaEntity } from '../infrastructure/db/entities/solicitud-asesoria.entity';
+import { TipoIdentificacionEntity } from '../infrastructure/db/entities/tipo-identificacion.entity';
+import { TipoRemisionEntity } from '../infrastructure/db/entities/tipo-remision.entity';
+import { TipoSolicitudEntity } from '../infrastructure/db/entities/tipo-solicitud.entity';
+import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
+import { CorreoService } from '../infrastructure/mail/correo.service';
+import { ActualizarSolicitudAsesoriaDto, CrearSolicitudAsesoriaDto } from '../routes/dto/solicitud-asesoria.dto';
+
+export interface SolicitudAsesoriaVista extends Omit<SolicitudAsesoriaEntity, 'fecha'> {
+  fecha: string;
+  periodo: string;
+  prioridad: string | null;
+  motivo: string | null;
+  profesional: string | null;
+  tipo_solicitud: string;
+  tipo_remision: string | null;
+  poblacion: string;
+  programa: string | null;
+  departamento: string | null;
+  tipo_identificacion: string | null;
+}
+
+function normalizar(valor: string): string {
+  return valor.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toUpperCase();
+}
+
+@Injectable()
+export class SolicitudesAsesoriaUseCase {
+  private readonly logger = new Logger(SolicitudesAsesoriaUseCase.name);
+
+  constructor(
+    @InjectRepository(SolicitudAsesoriaEntity) private readonly solicitudes: Repository<SolicitudAsesoriaEntity>,
+    private readonly correo: CorreoService,
+  ) {}
+
+  async crear(datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean }> {
+    const resultado = await this.solicitudes.manager.transaction(async manager => {
+      const periodo = await manager.findOne(PeriodoEntity, {
+        where: { is_actual: true, activo: true },
+        lock: { mode: 'pessimistic_read' },
+      });
+      if (!periodo) throw new DatosInvalidosError('No existe un período actual activo para recibir solicitudes');
+
+      const tipo = await manager.findOneBy(TipoSolicitudEntity, { id: datos.tipo_solicitud_id, activo: true });
+      if (!tipo) throw new DatosInvalidosError('El tipo de solicitud no existe o está inactivo');
+      const poblacion = await manager.findOneBy(PoblacionEntity, { id: datos.poblacion_id, activo: true });
+      if (!poblacion) throw new DatosInvalidosError('La población no existe o está inactiva');
+
+      const esRemision = normalizar(tipo.descripcion) === 'REMISION';
+      const esVoluntaria = normalizar(tipo.descripcion) === 'VOLUNTARIA';
+      if (esRemision) {
+        if (!datos.tipo_remision_id || !datos.remitente_nombre || !datos.remitente_cargo ||
+            !datos.remitente_correo || !datos.remitente_telefono) {
+          throw new DatosInvalidosError('Todos los datos de remisión son obligatorios');
+        }
+        await this.exigirActivo(manager, TipoRemisionEntity, datos.tipo_remision_id, 'El tipo de remisión');
+      } else if (datos.tipo_remision_id || datos.remitente_nombre || datos.remitente_cargo ||
+                 datos.remitente_correo || datos.remitente_telefono) {
+        throw new DatosInvalidosError('Los datos de remisión solo se permiten en solicitudes por remisión');
+      }
+      const destinatario = esRemision ? datos.remitente_correo : datos.correo;
+      if (!destinatario) throw new DatosInvalidosError('El correo electrónico para la confirmación es obligatorio');
+      const nombreDestinatario = esRemision ? datos.remitente_nombre : datos.nombre_completo;
+      if (!nombreDestinatario) throw new DatosInvalidosError('El nombre del destinatario es obligatorio');
+
+      if (poblacion.categoria === 'PROGRAMA') {
+        if (!datos.programa_id || datos.departamento_id) throw new DatosInvalidosError('Seleccione un programa para la población');
+        await this.exigirActivo(manager, ProgramaEntity, datos.programa_id, 'El programa');
+      } else if (poblacion.categoria === 'DEPARTAMENTO') {
+        if (!datos.departamento_id || datos.programa_id) throw new DatosInvalidosError('Seleccione un departamento para la población');
+        await this.exigirActivo(manager, DepartamentoEntity, datos.departamento_id, 'El departamento');
+      } else {
+        throw new DatosInvalidosError('La población tiene una categoría no válida');
+      }
+
+      if (datos.tipo_identificacion_id) {
+        await this.exigirActivo(manager, TipoIdentificacionEntity, datos.tipo_identificacion_id, 'El tipo de identificación');
+      }
+      this.validarDatosPersonales(esVoluntaria, datos);
+      if (esVoluntaria && datos.acepta_consentimiento !== true) {
+        throw new DatosInvalidosError('Debe aceptar el acuerdo de consentimiento');
+      }
+
+      const solicitud = manager.create(SolicitudAsesoriaEntity, {
+        ...datos,
+        periodo_id: periodo.id,
+        prioridad_id: null,
+        profesional_id: null,
+        acepta_consentimiento: datos.acepta_consentimiento === true,
+        activo: true,
+      });
+      const guardada = await manager.save(solicitud);
+      return {
+        id: guardada.id,
+        destinatario,
+        plantilla: {
+          id: guardada.id,
+          tipo: tipo.descripcion,
+          poblacion: poblacion.descripcion,
+          nombre: nombreDestinatario,
+          esRemision,
+        },
+      };
+    });
+    try {
+      await this.correo.enviarConfirmacionSolicitud(resultado.destinatario, resultado.plantilla);
+      return { id: resultado.id, correo_enviado: true };
+    } catch (error) {
+      const codigo = error !== null && typeof error === 'object' && 'code' in error
+        && typeof error.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)
+        ? ` (${error.code})` : '';
+      this.logger.error(`No se pudo enviar el correo de confirmación de la solicitud #${resultado.id}${codigo}`);
+      return { id: resultado.id, correo_enviado: false };
+    }
+  }
+
+  async listar(): Promise<SolicitudAsesoriaVista[]> {
+    return this.consultar();
+  }
+
+  async buscar(id: number): Promise<SolicitudAsesoriaVista> {
+    const [solicitud] = await this.consultar(id);
+    if (!solicitud) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
+    return solicitud;
+  }
+
+  async actualizar(id: number, datos: ActualizarSolicitudAsesoriaDto): Promise<SolicitudAsesoriaVista> {
+    await this.solicitudes.manager.transaction(async manager => {
+      const solicitud = await manager.findOne(SolicitudAsesoriaEntity, {
+        where: { id },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!solicitud) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
+      if (!await manager.findOneBy(PeriodoEntity, { id: datos.periodo_id })) {
+        throw new DatosInvalidosError('El período seleccionado no existe');
+      }
+      if (datos.prioridad_id && !await manager.findOneBy(PrioridadEntity, { id: datos.prioridad_id })) {
+        throw new DatosInvalidosError('La prioridad seleccionada no existe');
+      }
+      if (datos.motivo_id && !await manager.findOneBy(MotivoSolicitudEntity, { id: datos.motivo_id })) {
+        throw new DatosInvalidosError('El motivo seleccionado no existe');
+      }
+      if (datos.profesional_id && !await manager.findOneBy(ProfesionalEntity, { id: datos.profesional_id })) {
+        throw new DatosInvalidosError('El profesional seleccionado no existe');
+      }
+      if (datos.tipo_identificacion_id && !await manager.findOneBy(TipoIdentificacionEntity, { id: datos.tipo_identificacion_id })) {
+        throw new DatosInvalidosError('El tipo de identificación seleccionado no existe');
+      }
+      const tipo = await manager.findOneByOrFail(TipoSolicitudEntity, { id: solicitud.tipo_solicitud_id });
+      this.validarDatosPersonales(normalizar(tipo.descripcion) === 'VOLUNTARIA', datos);
+      await manager.save(SolicitudAsesoriaEntity, {
+        ...solicitud,
+        ...datos,
+        prioridad_id: datos.prioridad_id ?? null,
+        motivo_id: datos.motivo_id === undefined ? solicitud.motivo_id : datos.motivo_id,
+        profesional_id: datos.profesional_id ?? null,
+        tipo_identificacion_id: datos.tipo_identificacion_id ?? null,
+        numero_identificacion: datos.numero_identificacion ?? null,
+        correo: datos.correo ?? null,
+        telefono: datos.telefono ?? null,
+      });
+    });
+    return this.buscar(id);
+  }
+
+  async opciones() {
+    const manager = this.solicitudes.manager;
+    const [periodos, prioridades, motivos, tiposIdentificacion, profesionales] = await Promise.all([
+      manager.find(PeriodoEntity, { select: { id: true, descripcion: true, activo: true }, order: { id: 'DESC' } }),
+      manager.find(PrioridadEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+      manager.find(MotivoSolicitudEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+      manager.find(TipoIdentificacionEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+      manager.createQueryBuilder(ProfesionalEntity, 'profesional')
+        .innerJoin(UsuarioEntity, 'usuario', 'usuario.id = profesional.usuario_id')
+        .innerJoin(CargoEntity, 'cargo', 'cargo.id = profesional.cargo_id')
+        .select('profesional.id', 'id')
+        .addSelect('usuario.nombre', 'descripcion')
+        .addSelect('cargo.descripcion', 'cargo')
+        .addSelect('profesional.activo', 'activo')
+        .orderBy('usuario.nombre', 'ASC')
+        .addOrderBy('profesional.id', 'ASC')
+        .getRawMany<{ id: number; descripcion: string; cargo: string; activo: boolean }>(),
+    ]);
+    return { periodos, prioridades, motivos, tipos_identificacion: tiposIdentificacion, profesionales };
+  }
+
+  private async consultar(id?: number): Promise<SolicitudAsesoriaVista[]> {
+    const query = this.solicitudes.createQueryBuilder('solicitud')
+      .innerJoin(PeriodoEntity, 'periodo', 'periodo.id = solicitud.periodo_id')
+      .innerJoin(TipoSolicitudEntity, 'tipo', 'tipo.id = solicitud.tipo_solicitud_id')
+      .innerJoin(PoblacionEntity, 'poblacion', 'poblacion.id = solicitud.poblacion_id')
+      .leftJoin(PrioridadEntity, 'prioridad', 'prioridad.id = solicitud.prioridad_id')
+      .leftJoin(MotivoSolicitudEntity, 'motivo', 'motivo.id = solicitud.motivo_id')
+      .leftJoin(ProfesionalEntity, 'profesional', 'profesional.id = solicitud.profesional_id')
+      .leftJoin(UsuarioEntity, 'usuario', 'usuario.id = profesional.usuario_id')
+      .leftJoin(TipoRemisionEntity, 'remision', 'remision.id = solicitud.tipo_remision_id')
+      .leftJoin(ProgramaEntity, 'programa', 'programa.id = solicitud.programa_id')
+      .leftJoin(DepartamentoEntity, 'departamento', 'departamento.id = solicitud.departamento_id')
+      .leftJoin(TipoIdentificacionEntity, 'identificacion', 'identificacion.id = solicitud.tipo_identificacion_id')
+      .addSelect(`to_char(solicitud.fecha, 'YYYY-MM-DD"T"HH24:MI:SS.MS')`, 'fecha_local')
+      .addSelect('periodo.descripcion', 'periodo_nombre')
+      .addSelect('prioridad.descripcion', 'prioridad_nombre')
+      .addSelect('motivo.descripcion', 'motivo_nombre')
+      .addSelect('usuario.nombre', 'profesional_nombre')
+      .addSelect('tipo.descripcion', 'tipo_nombre')
+      .addSelect('remision.descripcion', 'remision_nombre')
+      .addSelect('poblacion.descripcion', 'poblacion_nombre')
+      .addSelect('programa.descripcion', 'programa_nombre')
+      .addSelect('departamento.descripcion', 'departamento_nombre')
+      .addSelect('identificacion.descripcion', 'identificacion_nombre')
+      .orderBy('solicitud.fecha', 'DESC')
+      .addOrderBy('solicitud.id', 'DESC');
+    if (id !== undefined) query.where('solicitud.id = :id', { id });
+    const { entities, raw } = await query.getRawAndEntities<{
+      fecha_local: string;
+      periodo_nombre: string;
+      prioridad_nombre: string | null;
+      motivo_nombre: string | null;
+      profesional_nombre: string | null;
+      tipo_nombre: string;
+      remision_nombre: string | null;
+      poblacion_nombre: string;
+      programa_nombre: string | null;
+      departamento_nombre: string | null;
+      identificacion_nombre: string | null;
+    }>();
+    return entities.map((solicitud, index) => ({
+      ...solicitud,
+      fecha: raw[index].fecha_local,
+      periodo: raw[index].periodo_nombre,
+      prioridad: raw[index].prioridad_nombre,
+      motivo: raw[index].motivo_nombre,
+      profesional: raw[index].profesional_nombre,
+      tipo_solicitud: raw[index].tipo_nombre,
+      tipo_remision: raw[index].remision_nombre,
+      poblacion: raw[index].poblacion_nombre,
+      programa: raw[index].programa_nombre,
+      departamento: raw[index].departamento_nombre,
+      tipo_identificacion: raw[index].identificacion_nombre,
+    }));
+  }
+
+  private validarDatosPersonales(
+    obligatorios: boolean,
+    datos: Pick<CrearSolicitudAsesoriaDto, 'tipo_identificacion_id' | 'numero_identificacion' | 'correo' | 'telefono'>,
+  ): void {
+    if (obligatorios && (!datos.tipo_identificacion_id || !datos.numero_identificacion || !datos.correo || !datos.telefono)) {
+      throw new DatosInvalidosError('La identificación, el teléfono y el correo son obligatorios para solicitudes voluntarias');
+    }
+  }
+
+  private async exigirActivo<T extends { id: number; activo: boolean }>(
+    manager: EntityManager,
+    entity: new () => T,
+    id: number,
+    nombre: string,
+  ): Promise<void> {
+    const registro = await manager.createQueryBuilder(entity, 'catalogo')
+      .select('catalogo.id')
+      .where('catalogo.id = :id AND catalogo.activo = :activo', { id, activo: true })
+      .getOne();
+    if (!registro) throw new DatosInvalidosError(nombre + ' no existe o está inactivo');
+  }
+}

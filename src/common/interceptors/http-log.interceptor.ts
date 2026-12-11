@@ -1,10 +1,10 @@
-import { CallHandler, ExecutionContext, HttpException, HttpStatus, Injectable, NestInterceptor } from '@nestjs/common';
+import { CallHandler, ExecutionContext, HttpException, HttpStatus, Injectable, InternalServerErrorException, NestInterceptor } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Request, Response } from 'express';
 import { Observable, catchError, map } from 'rxjs';
 import { throwError } from 'rxjs';
 import { EntityNotFoundError, QueryFailedError, Repository } from 'typeorm';
-import { RegistroDuplicadoError, RecursoNoEncontradoError } from '../errors/aplicacion.errors';
+import { DatosInvalidosError, RegistroDuplicadoError, RecursoNoEncontradoError } from '../errors/aplicacion.errors';
 import { LogEntity } from '../../infrastructure/db/entities/log.entity';
 
 interface JwtUsuario {
@@ -28,8 +28,18 @@ export class HttpLogInterceptor implements NestInterceptor {
         return body;
       }),
       catchError((error: unknown) => {
-        const statusCode = this.obtenerStatusCode(error);
+        const sensible = this.esSolicitudAsesoria(request);
+        const errorInesperado = sensible && !(error instanceof HttpException) &&
+          !(error instanceof DatosInvalidosError) && !(error instanceof RecursoNoEncontradoError) &&
+          !(error instanceof RegistroDuplicadoError);
+        const statusCode = errorInesperado ? HttpStatus.INTERNAL_SERVER_ERROR : this.obtenerStatusCode(error);
         void this.guardar(request, statusCode, null, error);
+        if (errorInesperado) {
+          const code = error instanceof QueryFailedError
+            ? (error.driverError as { code?: string } | undefined)?.code : undefined;
+          console.error('Error al procesar solicitud de asesoría', error instanceof Error ? error.name : 'Error desconocido', code);
+          return throwError(() => new InternalServerErrorException('No fue posible procesar la solicitud'));
+        }
         return throwError(() => error);
       }),
     );
@@ -39,6 +49,7 @@ export class HttpLogInterceptor implements NestInterceptor {
     if (error instanceof HttpException) return error.getStatus();
     if (error instanceof RecursoNoEncontradoError) return HttpStatus.NOT_FOUND;
     if (error instanceof RegistroDuplicadoError) return HttpStatus.CONFLICT;
+    if (error instanceof DatosInvalidosError) return HttpStatus.BAD_REQUEST;
     if (error instanceof QueryFailedError) {
       const code = (error.driverError as { code?: string } | undefined)?.code;
       if (code === '23505' || code === '23503') return HttpStatus.CONFLICT;
@@ -55,24 +66,43 @@ export class HttpLogInterceptor implements NestInterceptor {
     error: unknown,
   ): Promise<void> {
     try {
+      const datosSensibles = this.esSolicitudAsesoria(request);
       await this.logs.save(this.logs.create({
         user_id: request.usuario?.sub ?? null,
         method: request.method.slice(0, 12),
-        path: request.originalUrl?.slice(0, 255) ?? request.url.slice(0, 255),
+        path: datosSensibles ? this.rutaSolicitudAsesoria(request) : request.originalUrl?.slice(0, 255) ?? request.url.slice(0, 255),
         status_code: statusCode,
-        request_body: this.serializarRedactado(request.body),
-        response_body: error === null
+        request_body: datosSensibles ? '[Contenido de solicitud omitido]' : this.serializarRedactado(request.body),
+        response_body: datosSensibles ? null : error === null
           ? request.method === 'GET' && /^\/api\/admin\/auditoria(?:\/|$)/.test(request.path)
             ? '[Respuesta de auditoría omitida]'
             : this.serializarRedactado(responseBody)
           : null,
-        error_body: error === null ? null : this.serializarRedactado(this.serializarError(error)),
+        error_body: error === null ? null : datosSensibles ? '[Detalle de error omitido]' : this.serializarRedactado(this.serializarError(error)),
         ip_address: this.obtenerIp(request).slice(0, 64),
         user_agent: String(request.headers['user-agent'] ?? '').slice(0, 255),
       }));
     } catch (databaseError) {
-      console.error('No fue posible guardar el log HTTP', databaseError);
+      if (this.esSolicitudAsesoria(request)) {
+        const code = databaseError instanceof QueryFailedError
+          ? (databaseError.driverError as { code?: string } | undefined)?.code : undefined;
+        console.error('No fue posible guardar el log HTTP de asesoría', code);
+      } else {
+        console.error('No fue posible guardar el log HTTP', databaseError);
+      }
     }
+  }
+
+  private esSolicitudAsesoria(request: Request): boolean {
+    return /^\/api\/(?:general|admin)\/solicitudes-asesoria(?:\/|$|-opciones\/?$)/i.test(request.path);
+  }
+
+  private rutaSolicitudAsesoria(request: Request): string {
+    const path = request.path.toLowerCase();
+    const base = path.startsWith('/api/general/') ? '/api/general/solicitudes-asesoria' : '/api/admin/solicitudes-asesoria';
+    if (path.endsWith('-opciones') || path.endsWith('-opciones/')) return base + '-opciones';
+    const resto = path.slice(base.length).replace(/^\/+|\/+$/g, '');
+    return resto ? base + '/:id' : base;
   }
 
   private obtenerIp(request: Request): string {

@@ -1,9 +1,11 @@
-import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
+import { CargoEntity } from '../infrastructure/db/entities/cargo.entity';
+import { ProfesionalEntity } from '../infrastructure/db/entities/profesional.entity';
 import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
 import { UsuarioSesionEntity } from '../infrastructure/db/entities/usuario-sesion.entity';
 
@@ -16,6 +18,8 @@ export interface LoginResult {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     @InjectRepository(UsuarioEntity) private readonly usuarios: Repository<UsuarioEntity>,
     private readonly jwtService: JwtService,
@@ -23,10 +27,18 @@ export class AuthService {
 
   async login(usuario: string, clave: string, ip: string): Promise<LoginResult> {
     return this.usuarios.manager.transaction(async manager => {
-      const usuarioEncontrado = await manager.findOne(UsuarioEntity, {
-        where: { usuario, activo: true },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const usuariosEncontrados = await manager.createQueryBuilder(UsuarioEntity, 'usuario')
+        .where('LOWER(usuario.usuario) = LOWER(:usuario)', { usuario })
+        .andWhere('usuario.activo = :activo', { activo: true })
+        .orderBy('usuario.id', 'ASC')
+        .limit(2)
+        .setLock('pessimistic_write')
+        .getMany();
+      if (usuariosEncontrados.length > 1) {
+        this.logger.warn('Inicio de sesión rechazado: existen usuarios activos que solo difieren en mayúsculas');
+        throw new UnauthorizedException('Usuario o clave inválidos');
+      }
+      const usuarioEncontrado = usuariosEncontrados[0];
 
       if (!usuarioEncontrado || !(await bcrypt.compare(clave, usuarioEncontrado.clave))) {
         throw new UnauthorizedException('Usuario o clave inválidos');
@@ -87,6 +99,17 @@ export class AuthService {
     });
     if (!usuario) throw new UnauthorizedException('Usuario no encontrado o inactivo');
     return { tema_dx: usuario.tema_dx };
+  }
+
+  async obtenerCargo(usuarioId: number): Promise<{ cargo: string | null }> {
+    const usuario = await this.usuarios.createQueryBuilder('usuario')
+      .leftJoin(ProfesionalEntity, 'profesional', 'profesional.usuario_id = usuario.id AND profesional.activo = :profesionalActivo', { profesionalActivo: true })
+      .leftJoin(CargoEntity, 'cargo', 'cargo.id = profesional.cargo_id')
+      .select('cargo.descripcion', 'cargo')
+      .where('usuario.id = :usuarioId AND usuario.activo = :activo', { usuarioId, activo: true })
+      .getRawOne<{ cargo: string | null }>();
+    if (!usuario) throw new UnauthorizedException('Usuario no encontrado o inactivo');
+    return usuario;
   }
 
   async actualizarTema(usuarioId: number, tema: string): Promise<{ tema_dx: string }> {

@@ -1,11 +1,8 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpStatus, Post, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { AuthService, LoginResult } from '../auth/auth.service';
 import { LoginDto } from '../auth/dto/login.dto';
-import { ApiAuth, ApiLogin, ApiObtenerTema, ApiActualizarTema, ApiCambiarClave, ApiSolicitarRecuperacion, ApiConfirmarRecuperacion } from '../swagger/auth.swagger';
-import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
-import { TemaDto } from '../auth/dto/tema.dto';
-import { CambiarClaveDto } from '../auth/dto/cambiar-clave.dto';
+import { ApiAuth, ApiLogin, ApiSolicitarRecuperacion, ApiConfirmarRecuperacion } from '../swagger/auth.swagger';
 import { ConfirmarRecuperacionDto, SolicitarRecuperacionDto } from '../auth/dto/recuperar-clave.dto';
 import { RecuperacionService } from '../auth/recuperacion.service';
 
@@ -42,25 +39,4 @@ export class AuthController {
     return this.authService.login(dto.usuario, dto.clave, ip);
   }
 
-  @Get('tema')
-  @UseGuards(JwtAuthGuard)
-  @ApiObtenerTema()
-  obtenerTema(@Req() request: Request & { usuario: JwtPayload }): Promise<{ tema_dx: string | null }> {
-    return this.authService.obtenerTema(request.usuario.sub);
-  }
-
-  @Patch('tema')
-  @UseGuards(JwtAuthGuard)
-  @ApiActualizarTema()
-  actualizarTema(@Req() request: Request & { usuario: JwtPayload }, @Body() dto: TemaDto): Promise<{ tema_dx: string }> {
-    return this.authService.actualizarTema(request.usuario.sub, dto.tema_dx);
-  }
-
-  @Patch('clave')
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @UseGuards(JwtAuthGuard)
-  @ApiCambiarClave()
-  cambiarClave(@Req() request: Request & { usuario: JwtPayload }, @Body() dto: CambiarClaveDto): Promise<void> {
-    return this.authService.cambiarClave(request.usuario.sub, dto.clave_actual, dto.clave_nueva);
-  }
 }

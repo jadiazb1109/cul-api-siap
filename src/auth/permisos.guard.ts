@@ -7,6 +7,7 @@ import { JwtPayload } from './jwt-auth.guard';
 export interface PermisoRequerido {
   pagina_id: number;
   codigo: string;
+  requiere_configuracion?: boolean;
 }
 
 const PERMISOS_REQUERIDOS = 'siap:permisos-requeridos';
@@ -31,7 +32,7 @@ export class PermisosGuard implements CanActivate {
       permiso.pagina_id === paginaId && permiso.codigo === codigo
     );
     const autorizado = requeridos.some(requerido => {
-      if (!contexto.paginas_configuradas.includes(requerido.pagina_id)) return true;
+      if (!contexto.paginas_configuradas.includes(requerido.pagina_id)) return !requerido.requiere_configuracion;
       const codigoVer = requerido.codigo.split(':')[0] + ':ver';
       return tiene(requerido.pagina_id, codigoVer) && tiene(requerido.pagina_id, requerido.codigo);
     });

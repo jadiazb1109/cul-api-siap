@@ -64,6 +64,34 @@ import { AuditoriaController } from './routes/auditoria.controller';
 import { PermisosUsuarioUseCase } from './application/permisos-usuario.use-case';
 import { PermisosUsuarioController } from './routes/permisos-usuario.controller';
 import { PermisosGuard } from './auth/permisos.guard';
+import { PrioridadEntity } from './infrastructure/db/entities/prioridad.entity';
+import { PrioridadRepository } from './infrastructure/repository/prioridad.repository';
+import { PrioridadesUseCase } from './application/prioridades.use-case';
+import { PRIORIDAD_REPOSITORY } from './domain/prioridad';
+import { PrioridadesController } from './routes/prioridades.controller';
+import { CargoEntity } from './infrastructure/db/entities/cargo.entity';
+import { CargoRepository } from './infrastructure/repository/cargo.repository';
+import { CargosUseCase } from './application/cargos.use-case';
+import { CARGO_REPOSITORY } from './domain/cargo';
+import { CargosController } from './routes/cargos.controller';
+import { ProfesionalEntity } from './infrastructure/db/entities/profesional.entity';
+import { ProfesionalRepository } from './infrastructure/repository/profesional.repository';
+import { ProfesionalesUseCase } from './application/profesionales.use-case';
+import { PROFESIONAL_REPOSITORY } from './domain/profesional';
+import { ProfesionalesController } from './routes/profesionales.controller';
+import { TipoDocumentoEntity } from './infrastructure/db/entities/tipo-documento.entity';
+import { TipoDocumentoRepository } from './infrastructure/repository/tipo-documento.repository';
+import { TiposDocumentoUseCase } from './application/tipos-documento.use-case';
+import { TIPO_DOCUMENTO_REPOSITORY } from './domain/tipo-documento';
+import { TiposDocumentoController } from './routes/tipos-documento.controller';
+import { SolicitudAsesoriaEntity } from './infrastructure/db/entities/solicitud-asesoria.entity';
+import { SolicitudesAsesoriaUseCase } from './application/solicitudes-asesoria.use-case';
+import { SolicitudesAsesoriaController } from './routes/solicitudes-asesoria.controller';
+import { MotivoSolicitudEntity } from './infrastructure/db/entities/motivo-solicitud.entity';
+import { MotivoSolicitudRepository } from './infrastructure/repository/motivo-solicitud.repository';
+import { MotivosSolicitudUseCase } from './application/motivos-solicitud.use-case';
+import { MOTIVO_SOLICITUD_REPOSITORY } from './domain/motivo-solicitud';
+import { MotivosSolicitudController } from './routes/motivos-solicitud.controller';
 
 @Module({
   imports: [
@@ -71,10 +99,10 @@ import { PermisosGuard } from './auth/permisos.guard';
       useFactory: () => dataSource.options,
       dataSourceFactory: () => dataSource.initialize(),
     }),
-    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
+    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, SolicitudAsesoriaEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, TiposDocumentoController, MotivosSolicitudController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -82,6 +110,12 @@ import { PermisosGuard } from './auth/permisos.guard';
     PoblacionesUseCase,
     ProgramasUseCase,
     DepartamentosUseCase,
+    PrioridadesUseCase,
+    CargosUseCase,
+    ProfesionalesUseCase,
+    TiposDocumentoUseCase,
+    MotivosSolicitudUseCase,
+    SolicitudesAsesoriaUseCase,
     TiposIdentificacionUseCase,
     RolesUseCase,
     UsuariosRolesUseCase,
@@ -99,6 +133,11 @@ import { PermisosGuard } from './auth/permisos.guard';
     { provide: POBLACION_REPOSITORY, useClass: PoblacionRepository },
     { provide: PROGRAMA_REPOSITORY, useClass: ProgramaRepository },
     { provide: DEPARTAMENTO_REPOSITORY, useClass: DepartamentoRepository },
+    { provide: PRIORIDAD_REPOSITORY, useClass: PrioridadRepository },
+    { provide: CARGO_REPOSITORY, useClass: CargoRepository },
+    { provide: PROFESIONAL_REPOSITORY, useClass: ProfesionalRepository },
+    { provide: TIPO_DOCUMENTO_REPOSITORY, useClass: TipoDocumentoRepository },
+    { provide: MOTIVO_SOLICITUD_REPOSITORY, useClass: MotivoSolicitudRepository },
     { provide: TIPO_IDENTIFICACION_REPOSITORY, useClass: TipoIdentificacionRepository },
     { provide: ROL_REPOSITORY, useClass: RolRepository },
   ],
