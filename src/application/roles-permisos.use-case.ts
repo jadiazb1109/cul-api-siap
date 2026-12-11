@@ -14,6 +14,10 @@ export interface PermisoResumen {
   activo: boolean;
 }
 
+export interface PermisoActivoResumen extends PermisoResumen {
+  pagina: { titulo: string };
+}
+
 @Injectable()
 export class RolesPermisosUseCase {
   constructor(
@@ -29,7 +33,7 @@ export class RolesPermisosUseCase {
     const asignaciones = await this.rolesPermisos.find({
       where: { rol_id: rolId },
       relations: ['permiso'],
-      order: { permiso_id: 'ASC' },
+      order: { permiso: { pagina: { titulo: 'ASC' }, codigo: 'ASC', id: 'ASC' } },
     });
     return asignaciones
       .map(({ permiso }) => permiso)
@@ -44,7 +48,10 @@ export class RolesPermisosUseCase {
       throw new RecursoNoEncontradoError('Rol no encontrado');
     }
 
-    const permisosEncontrados = await this.permisos.findBy({ id: In(permisoIds) });
+    const permisosEncontrados = await this.permisos.find({
+      where: { id: In(permisoIds) },
+      order: { pagina: { titulo: 'ASC' }, codigo: 'ASC', id: 'ASC' },
+    });
     if (permisosEncontrados.length !== permisoIds.length) {
       throw new RecursoNoEncontradoError('Uno o mas permisos no fueron encontrados');
     }
@@ -60,18 +67,18 @@ export class RolesPermisosUseCase {
     });
 
     return permisosEncontrados
-      .sort((a, b) => a.id - b.id)
       .map(({ id, pagina_id, codigo, descripcion, activo }) =>
         ({ id, pagina_id, codigo, descripcion, activo }),
       );
   }
 
-  listarPermisosActivos(): Promise<PermisoResumen[]> {
+  listarPermisosActivos(): Promise<PermisoActivoResumen[]> {
     return this.permisos.find({
       where: { activo: true },
-      order: { pagina_id: 'ASC', id: 'ASC' },
-    }).then((permisos) => permisos.map(({ id, pagina_id, codigo, descripcion, activo }) =>
-      ({ id, pagina_id, codigo, descripcion, activo }),
+      relations: { pagina: true },
+      order: { pagina: { titulo: 'ASC' }, codigo: 'ASC', id: 'ASC' },
+    }).then((permisos) => permisos.map(({ id, pagina_id, pagina, codigo, descripcion, activo }) =>
+      ({ id, pagina_id, pagina: { titulo: pagina.titulo }, codigo, descripcion, activo }),
     ));
   }
 }

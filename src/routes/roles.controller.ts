@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/comm
 import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { RolesUseCase } from '../application/roles.use-case';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { RolDto, RolIdDto, RolRespuestaDto } from './dto/rol.dto';
 import {
   ApiActualizarRol,
@@ -22,7 +23,7 @@ import { ApiAsignarPermisosRol, ApiListarPermisosRol } from '../swagger/roles-pe
 @ApiRoles()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, invalido o expirado' })
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermisosGuard)
 export class RolesController {
   constructor(
     private readonly useCase: RolesUseCase,
@@ -31,6 +32,7 @@ export class RolesController {
   ) {}
 
   @Get('roles')
+  @RequierePermiso({ pagina_id: 2, codigo: 'roles:ver' })
   @ApiListarRoles()
   async listar(): Promise<RolRespuestaDto[]> {
     const roles = await this.useCase.listar();
@@ -38,6 +40,7 @@ export class RolesController {
   }
 
   @Get('roles-activos')
+  @RequierePermiso({ pagina_id: 2, codigo: 'roles:ver' }, { pagina_id: 1, codigo: 'usuarios:asignar_rol' })
   @ApiListarRolesActivos()
   async listarActivos(): Promise<RolRespuestaDto[]> {
     const roles = await this.useCase.listarActivos();
@@ -45,6 +48,7 @@ export class RolesController {
   }
 
   @Get('roles/:id')
+  @RequierePermiso({ pagina_id: 2, codigo: 'roles:consultar' })
   @ApiBuscarRol()
   async buscar(@Param() params: RolIdDto): Promise<RolRespuestaDto> {
     const { id, descripcion, activo } = await this.useCase.buscar(params.id);
@@ -52,6 +56,7 @@ export class RolesController {
   }
 
   @Post('roles')
+  @RequierePermiso({ pagina_id: 2, codigo: 'roles:adicionar' })
   @ApiCrearRol()
   async crear(@Body() dto: RolDto): Promise<RolRespuestaDto> {
     const { id, descripcion, activo } = await this.useCase.crear(dto.descripcion, dto.activo);
@@ -59,6 +64,7 @@ export class RolesController {
   }
 
   @Put('roles/:id')
+  @RequierePermiso({ pagina_id: 2, codigo: 'roles:modificar' })
   @ApiActualizarRol()
   async actualizar(
     @Param() params: RolIdDto,
@@ -69,18 +75,21 @@ export class RolesController {
   }
 
   @Get('roles/:id/usuarios')
+  @RequierePermiso({ pagina_id: 2, codigo: 'roles:ver' })
   @ApiListarUsuariosRol()
   async listarUsuarios(@Param() params: RolIdParamDto) {
     return this.usuariosRolesUseCase.listarUsuariosPorRol(params.id);
   }
 
   @Get('roles/:id/permisos')
+  @RequierePermiso({ pagina_id: 2, codigo: 'roles:ver' }, { pagina_id: 2, codigo: 'roles:asignar_permiso' })
   @ApiListarPermisosRol()
   listarPermisos(@Param() params: RolIdParamDto) {
     return this.rolesPermisosUseCase.listarPermisosPorRol(params.id);
   }
 
   @Post('roles/:id/permisos/asignar')
+  @RequierePermiso({ pagina_id: 2, codigo: 'roles:asignar_permiso' })
   @ApiAsignarPermisosRol()
   asignarPermisos(@Param() params: RolIdParamDto, @Body() dto: AsignarPermisosDto) {
     return this.rolesPermisosUseCase.asignarPermisos(params.id, dto.permiso_ids);

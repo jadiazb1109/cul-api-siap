@@ -32,6 +32,44 @@ de documentación en `src/swagger` y aplicarlos en su controlador.
 Los errores comunes de recurso inexistente y registro duplicado se traducen
 globalmente a respuestas HTTP 404 y 409, respectivamente.
 
+`GET /api/admin/auditoria` lista los registros con el nombre de usuario asociado,
+sin el agente de usuario ni los cuerpos de solicitud, respuesta y error;
+`GET /api/admin/auditoria/:id` devuelve el registro completo. El usuario es
+`null` cuando el registro no tiene uno asociado.
+Ambos requieren una sesión válida y el permiso `auditoria:ver`; el detalle
+requiere también `auditoria:consultar`. Las consultas de auditoría se registran
+sin guardar sus cuerpos de respuesta para evitar duplicar los registros.
+
+`GET /api/general/auth/permisos` devuelve los permisos activos sin duplicados de
+los roles activos del usuario autenticado y las páginas que tienen permisos
+configurados. Las operaciones administrativas comprueban su permiso en cada
+solicitud; si una página no tiene ningún permiso configurado, permanece abierta
+para los usuarios autenticados. Las páginas con permisos configurados requieren
+`:ver` y el código de la acción, incluso si ese código aún no se ha creado o está inactivo.
+La aplicación aplica los cambios de permisos a su interfaz al recargar la página.
+La exportación se realiza en el navegador: ocultar el botón no impide copiar los
+datos que el usuario ya puede consultar.
+
+Al crear un usuario o restablecer su contraseña, la API genera y envía por
+correo una contraseña temporal de 24 caracteres alfanuméricos, con mayúsculas,
+minúsculas y números, compatible con la política de cambio de contraseña.
+Al cambiar o recuperar la contraseña se permiten símbolos; se requieren al
+menos 8 caracteres, mayúscula, minúscula y número, y como máximo 72 bytes UTF-8.
+
+La recuperación pública usa `POST /api/general/auth/recuperacion` con `correo`
+y `POST /api/general/auth/recuperacion/confirmar` con `correo`,
+`codigo_seguridad` y `clave_nueva`. Solo se envían códigos a usuarios activos;
+la respuesta inicial no revela si existe el correo. El código de seis dígitos se
+almacena como hash en `usuarios`, vence a los 15 minutos y solo puede usarse una
+vez. Durante su vigencia no se envía otro. Al confirmar se invalidan todas las
+sesiones del usuario. Los fallos de correo se registran en el servidor sin
+revelarlos en la respuesta pública; el usuario puede volver a solicitar el código.
+No se limita el número de intentos, por lo que existe riesgo de fuerza bruta.
+
+Al crear un período no actual, debe existir previamente un período actual;
+de lo contrario, la API responde con un error 400. Las fechas de períodos se
+envían y reciben con el formato `YYYY-MM-DD`.
+
 La política CORS permite `localhost` por HTTP o HTTPS en cualquier puerto,
 además de `http://2.24.87.63`, `https://2.24.87.63`, `http://erp-soft.dev`
 y `https://erp-soft.dev` sin puertos adicionales. CORS limita el acceso desde

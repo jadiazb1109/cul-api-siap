@@ -24,7 +24,7 @@ export const ApiUsuarios = () => ApiTags('Usuarios');
 export const ApiListarRolesUsuario = () => applyDecorators(
   ApiOperation({ summary: 'Listar roles asignados a un usuario' }),
   ApiParam({ name: 'id', description: 'Identificador del usuario', schema: { type: 'integer', minimum: 1 } }),
-  ApiOkResponse({ description: 'Roles asignados al usuario', schema: { type: 'array', items: rolSchema } }),
+  ApiOkResponse({ description: 'Roles asignados al usuario ordenados por descripción ascendente', schema: { type: 'array', items: rolSchema } }),
   ApiBadRequestResponse({ description: 'ID invalido' }),
   ApiNotFoundResponse({ description: 'Usuario no encontrado' }),
 );

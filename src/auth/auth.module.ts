@@ -7,6 +7,8 @@ import { UsuarioSesionEntity } from '../infrastructure/db/entities/usuario-sesio
 import { AuthController } from '../routes/auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { RecuperacionService } from './recuperacion.service';
+import { CorreoService } from '../infrastructure/mail/correo.service';
 
 @Module({
   imports: [
@@ -17,7 +19,7 @@ import { JwtAuthGuard } from './jwt-auth.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard],
-  exports: [JwtModule, JwtAuthGuard],
+  providers: [AuthService, JwtAuthGuard, RecuperacionService, CorreoService],
+  exports: [JwtModule, JwtAuthGuard, TypeOrmModule],
 })
 export class AuthModule {}

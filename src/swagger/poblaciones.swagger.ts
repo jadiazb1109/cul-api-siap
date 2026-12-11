@@ -2,6 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBody,
+  ApiConflictResponse,
   ApiCreatedResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -42,12 +43,12 @@ export const ApiPoblaciones = () => ApiTags('Poblaciones');
 
 export const ApiListarPoblaciones = () => applyDecorators(
   ApiOperation({ summary: 'Listar poblaciones' }),
-  ApiOkResponse({ description: 'Poblaciones ordenadas por ID', schema: { type: 'array', items: poblacionSchema } }),
+  ApiOkResponse({ description: 'Poblaciones ordenadas por descripción ascendente', schema: { type: 'array', items: poblacionSchema } }),
 );
 
 export const ApiListarPoblacionesActivas = () => applyDecorators(
   ApiOperation({ summary: 'Listar poblaciones activas' }),
-  ApiOkResponse({ description: 'Poblaciones activas ordenadas por ID', schema: { type: 'array', items: poblacionSchema } }),
+  ApiOkResponse({ description: 'Poblaciones activas ordenadas por descripción ascendente', schema: { type: 'array', items: poblacionSchema } }),
 );
 
 export const ApiBuscarPoblacion = () => applyDecorators(
@@ -63,6 +64,7 @@ export const ApiCrearPoblacion = () => applyDecorators(
   ApiBody({ schema: poblacionInputSchema }),
   ApiCreatedResponse({ description: 'Poblacion creada', schema: poblacionSchema }),
   ApiBadRequestResponse({ description: 'Datos invalidos' }),
+  ApiConflictResponse({ description: 'La descripción ya existe en la categoría, sin distinguir mayúsculas ni espacios en los extremos' }),
 );
 
 export const ApiActualizarPoblacion = () => applyDecorators(
@@ -71,5 +73,6 @@ export const ApiActualizarPoblacion = () => applyDecorators(
   ApiBody({ schema: poblacionInputSchema }),
   ApiOkResponse({ description: 'Poblacion actualizada', schema: poblacionSchema }),
   ApiBadRequestResponse({ description: 'ID o datos invalidos' }),
+  ApiConflictResponse({ description: 'La descripción ya existe en la categoría, sin distinguir mayúsculas ni espacios en los extremos' }),
   ApiNotFoundResponse({ description: 'Poblacion no encontrada' }),
 );

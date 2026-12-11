@@ -21,4 +21,7 @@ export class UsuarioSesionEntity {
 
   @Column({ type: 'varchar', length: 500 })
   token: string;
+
+  @Column({ type: 'boolean', default: true })
+  activa: boolean;
 }

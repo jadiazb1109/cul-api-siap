@@ -12,11 +12,11 @@ export class ProgramaRepository implements ProgramaRepositoryPort {
   ) {}
 
   listar(): Promise<Programa[]> {
-    return this.repository.find({ order: { id: 'ASC' } });
+    return this.repository.find({ order: { descripcion: 'ASC', id: 'ASC' } });
   }
 
   listarActivos(): Promise<Programa[]> {
-    return this.repository.find({ where: { activo: true }, order: { id: 'ASC' } });
+    return this.repository.find({ where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } });
   }
 
   buscar(id: number): Promise<Programa | null> {

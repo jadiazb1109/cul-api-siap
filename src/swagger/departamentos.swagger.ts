@@ -41,12 +41,12 @@ export const ApiDepartamentos = () => ApiTags('Departamentos');
 
 export const ApiListarDepartamentos = () => applyDecorators(
   ApiOperation({ summary: 'Listar departamentos' }),
-  ApiOkResponse({ description: 'Departamentos ordenados por ID', schema: { type: 'array', items: departamentoSchema } }),
+  ApiOkResponse({ description: 'Departamentos ordenados por descripción ascendente', schema: { type: 'array', items: departamentoSchema } }),
 );
 
 export const ApiListarDepartamentosActivos = () => applyDecorators(
   ApiOperation({ summary: 'Listar departamentos activos' }),
-  ApiOkResponse({ description: 'Departamentos activos ordenados por ID', schema: { type: 'array', items: departamentoSchema } }),
+  ApiOkResponse({ description: 'Departamentos activos ordenados por descripción ascendente', schema: { type: 'array', items: departamentoSchema } }),
 );
 
 export const ApiBuscarDepartamento = () => applyDecorators(

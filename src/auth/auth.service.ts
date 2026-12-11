@@ -1,7 +1,8 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
+import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
 import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
 import { UsuarioSesionEntity } from '../infrastructure/db/entities/usuario-sesion.entity';
@@ -10,43 +11,87 @@ export interface LoginResult {
   access_token: string;
   token_type: 'Bearer';
   expires_in: string;
+  tema_dx: string | null;
 }
 
 @Injectable()
 export class AuthService {
   constructor(
     @InjectRepository(UsuarioEntity) private readonly usuarios: Repository<UsuarioEntity>,
-    @InjectRepository(UsuarioSesionEntity) private readonly sesiones: Repository<UsuarioSesionEntity>,
     private readonly jwtService: JwtService,
   ) {}
 
   async login(usuario: string, clave: string, ip: string): Promise<LoginResult> {
-    const usuarioEncontrado = await this.usuarios.findOne({
-      where: { usuario, activo: true },
-    });
+    return this.usuarios.manager.transaction(async manager => {
+      const usuarioEncontrado = await manager.findOne(UsuarioEntity, {
+        where: { usuario, activo: true },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-    if (!usuarioEncontrado || !(await bcrypt.compare(clave, usuarioEncontrado.clave))) {
-      throw new UnauthorizedException('Usuario o clave inválidos');
+      if (!usuarioEncontrado || !(await bcrypt.compare(clave, usuarioEncontrado.clave))) {
+        throw new UnauthorizedException('Usuario o clave inválidos');
+      }
+
+      const accessToken = await this.jwtService.signAsync({
+        sub: usuarioEncontrado.id,
+        usuario: usuarioEncontrado.usuario,
+        nombre: usuarioEncontrado.nombre,
+        correo: usuarioEncontrado.correo,
+        jti: randomUUID(),
+      });
+
+      await manager.save(UsuarioSesionEntity, manager.create(UsuarioSesionEntity, {
+        id_usuario: usuarioEncontrado.id,
+        ip: ip.slice(0, 255),
+        token: accessToken,
+      }));
+
+      return {
+        access_token: accessToken,
+        token_type: 'Bearer',
+        expires_in: process.env.JWT_EXPIRES_IN ?? '1h',
+        tema_dx: usuarioEncontrado.tema_dx,
+      };
+    });
+  }
+
+  async cambiarClave(usuarioId: number, claveActual: string, claveNueva: string): Promise<void> {
+    if (Buffer.byteLength(claveNueva, 'utf8') > 72) {
+      throw new BadRequestException('La contraseña nueva no puede superar 72 bytes UTF-8.');
     }
 
-    const expiresIn = process.env.JWT_EXPIRES_IN ?? '1h';
-    const accessToken = await this.jwtService.signAsync({
-      sub: usuarioEncontrado.id,
-      usuario: usuarioEncontrado.usuario,
-      nombre: usuarioEncontrado.nombre,
-      correo: usuarioEncontrado.correo,
+    await this.usuarios.manager.transaction(async manager => {
+      const usuario = await manager.findOne(UsuarioEntity, {
+        where: { id: usuarioId, activo: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+      if (!usuario) throw new UnauthorizedException('Usuario no encontrado o inactivo');
+      if (!(await bcrypt.compare(claveActual, usuario.clave))) {
+        throw new BadRequestException('La contraseña actual es incorrecta.');
+      }
+      if (await bcrypt.compare(claveNueva, usuario.clave)) {
+        throw new BadRequestException('La contraseña nueva debe ser diferente a la actual.');
+      }
+      const clave = await bcrypt.hash(claveNueva, 12);
+      await manager.update(UsuarioEntity, { id: usuarioId }, {
+        clave, codigo_recuperacion: null, codigo_recuperacion_expira_at: null,
+      });
+      await manager.update(UsuarioSesionEntity, { id_usuario: usuarioId, activa: true }, { activa: false });
     });
+  }
 
-    await this.sesiones.save(this.sesiones.create({
-      id_usuario: usuarioEncontrado.id,
-      ip: ip.slice(0, 255),
-      token: accessToken,
-    }));
+  async obtenerTema(usuarioId: number): Promise<{ tema_dx: string | null }> {
+    const usuario = await this.usuarios.findOne({
+      where: { id: usuarioId, activo: true },
+      select: { id: true, tema_dx: true },
+    });
+    if (!usuario) throw new UnauthorizedException('Usuario no encontrado o inactivo');
+    return { tema_dx: usuario.tema_dx };
+  }
 
-    return {
-      access_token: accessToken,
-      token_type: 'Bearer',
-      expires_in: expiresIn,
-    };
+  async actualizarTema(usuarioId: number, tema: string): Promise<{ tema_dx: string }> {
+    const resultado = await this.usuarios.update({ id: usuarioId, activo: true }, { tema_dx: tema });
+    if (!resultado.affected) throw new UnauthorizedException('Usuario no encontrado o inactivo');
+    return { tema_dx: tema };
   }
 }

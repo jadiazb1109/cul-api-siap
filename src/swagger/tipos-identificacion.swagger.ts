@@ -43,12 +43,12 @@ export const ApiTiposIdentificacion = () => ApiTags('Tipos de identificacion');
 
 export const ApiListarTiposIdentificacion = () => applyDecorators(
   ApiOperation({ summary: 'Listar tipos de identificacion' }),
-  ApiOkResponse({ description: 'Tipos de identificacion ordenados por ID', schema: { type: 'array', items: tipoIdentificacionSchema } }),
+  ApiOkResponse({ description: 'Tipos de identificacion ordenados por descripción ascendente', schema: { type: 'array', items: tipoIdentificacionSchema } }),
 );
 
 export const ApiListarTiposIdentificacionActivos = () => applyDecorators(
   ApiOperation({ summary: 'Listar tipos de identificacion activos' }),
-  ApiOkResponse({ description: 'Tipos activos ordenados por ID', schema: { type: 'array', items: tipoIdentificacionSchema } }),
+  ApiOkResponse({ description: 'Tipos activos ordenados por descripción ascendente', schema: { type: 'array', items: tipoIdentificacionSchema } }),
 );
 
 export const ApiBuscarTipoIdentificacion = () => applyDecorators(

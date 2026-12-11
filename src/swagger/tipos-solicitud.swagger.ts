@@ -41,13 +41,13 @@ export const ApiTiposSolicitud = () => ApiTags('Tipos de solicitud');
 
 export const ApiListarTiposSolicitud = () => applyDecorators(
   ApiOperation({ summary: 'Listar tipos de solicitud' }),
-  ApiOkResponse({ description: 'Tipos de solicitud ordenados por ID', schema: { type: 'array', items: tipoSolicitudSchema } }),
+  ApiOkResponse({ description: 'Tipos de solicitud ordenados por descripción ascendente', schema: { type: 'array', items: tipoSolicitudSchema } }),
 );
 
 export const ApiListarTiposSolicitudActivos = () => applyDecorators(
   ApiOperation({ summary: 'Listar tipos de solicitud activos' }),
   ApiOkResponse({
-    description: 'Tipos de solicitud activos ordenados por ID',
+    description: 'Tipos de solicitud activos ordenados por descripción ascendente',
     schema: { type: 'array', items: tipoSolicitudSchema },
   }),
 );

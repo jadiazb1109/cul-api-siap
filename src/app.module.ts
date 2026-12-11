@@ -58,6 +58,12 @@ import { PermisoEntity } from './infrastructure/db/entities/permiso.entity';
 import { RolPermisoEntity } from './infrastructure/db/entities/rol-permiso.entity';
 import { RolesPermisosUseCase } from './application/roles-permisos.use-case';
 import { PermisosController } from './routes/permisos.controller';
+import { CorreoService } from './infrastructure/mail/correo.service';
+import { AuditoriaUseCase } from './application/auditoria.use-case';
+import { AuditoriaController } from './routes/auditoria.controller';
+import { PermisosUsuarioUseCase } from './application/permisos-usuario.use-case';
+import { PermisosUsuarioController } from './routes/permisos-usuario.controller';
+import { PermisosGuard } from './auth/permisos.guard';
 
 @Module({
   imports: [
@@ -68,7 +74,7 @@ import { PermisosController } from './routes/permisos.controller';
     TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -80,7 +86,11 @@ import { PermisosController } from './routes/permisos.controller';
     RolesUseCase,
     UsuariosRolesUseCase,
     UsuariosUseCase,
+    CorreoService,
     RolesPermisosUseCase,
+    AuditoriaUseCase,
+    PermisosUsuarioUseCase,
+    PermisosGuard,
     { provide: APP_FILTER, useClass: AplicacionExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: HttpLogInterceptor },
     { provide: TIPO_SOLICITUD_REPOSITORY, useClass: TipoSolicitudRepository },

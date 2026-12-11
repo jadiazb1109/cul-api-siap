@@ -12,11 +12,11 @@ export class TipoRemisionRepository implements TipoRemisionRepositoryPort {
   ) {}
 
   listar(): Promise<TipoRemision[]> {
-    return this.repository.find({ order: { id: 'ASC' } });
+    return this.repository.find({ order: { descripcion: 'ASC', id: 'ASC' } });
   }
 
   listarActivos(): Promise<TipoRemision[]> {
-    return this.repository.find({ where: { activo: true }, order: { id: 'ASC' } });
+    return this.repository.find({ where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } });
   }
 
   buscar(id: number): Promise<TipoRemision | null> {

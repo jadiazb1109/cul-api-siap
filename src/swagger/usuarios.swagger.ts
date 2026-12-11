@@ -1,9 +1,11 @@
 import { applyDecorators } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBadGatewayResponse,
   ApiBody,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -25,14 +27,12 @@ const usuarioSchema = {
 
 const usuarioCrearSchema = {
   type: 'object' as const,
-  required: ['usuario', 'nombre', 'correo', 'clave'],
+  required: ['usuario', 'nombre', 'correo'],
   additionalProperties: false,
   properties: {
     usuario: { type: 'string', minLength: 1, maxLength: 60, example: 'admin' },
     nombre: { type: 'string', minLength: 1, maxLength: 120, example: 'Administrador' },
     correo: { type: 'string', format: 'email', maxLength: 150, example: 'admin@example.com' },
-    clave: { type: 'string', minLength: 8, maxLength: 255, format: 'password', example: 'ClaveSegura123!' },
-    tema_dx: { type: 'string', maxLength: 40, nullable: true, example: null },
     activo: { type: 'boolean', example: true },
   },
 };
@@ -40,12 +40,11 @@ const usuarioCrearSchema = {
 const usuarioActualizarSchema = {
   type: 'object' as const,
   additionalProperties: false,
+  minProperties: 1,
   properties: {
     usuario: { type: 'string', minLength: 1, maxLength: 60, example: 'admin' },
     nombre: { type: 'string', minLength: 1, maxLength: 120, example: 'Administrador' },
     correo: { type: 'string', format: 'email', maxLength: 150, example: 'admin@example.com' },
-    clave: { type: 'string', minLength: 8, maxLength: 255, format: 'password', example: 'ClaveSegura123!' },
-    tema_dx: { type: 'string', maxLength: 40, nullable: true, example: null },
     activo: { type: 'boolean', example: true },
   },
 };
@@ -75,9 +74,16 @@ export const ApiBuscarUsuario = () => applyDecorators(
 );
 
 export const ApiCrearUsuario = () => applyDecorators(
-  ApiOperation({ summary: 'Crear un usuario' }),
+  ApiOperation({ summary: 'Crear un usuario y enviar sus datos de acceso por correo' }),
   ApiBody({ schema: usuarioCrearSchema }),
-  ApiCreatedResponse({ description: 'Usuario creado', schema: usuarioSchema }),
+  ApiCreatedResponse({
+    description: 'Usuario creado. Si correo_enviado es false, el usuario se conservó, pero el correo no fue aceptado.',
+    schema: {
+      ...usuarioSchema,
+      required: [...usuarioSchema.required, 'correo_enviado'],
+      properties: { ...usuarioSchema.properties, correo_enviado: { type: 'boolean', example: true } },
+    },
+  }),
   ApiBadRequestResponse({ description: 'Datos invalidos' }),
   ApiConflictResponse({ description: 'El usuario o correo ya existe' }),
 );
@@ -90,4 +96,21 @@ export const ApiActualizarUsuario = () => applyDecorators(
   ApiBadRequestResponse({ description: 'ID o datos invalidos' }),
   ApiNotFoundResponse({ description: 'Usuario no encontrado' }),
   ApiConflictResponse({ description: 'El usuario o correo ya existe' }),
+);
+
+export const ApiRestablecerClave = () => applyDecorators(
+  ApiOperation({ summary: 'Restablecer la contraseña y enviarla por correo' }),
+  idParam(),
+  ApiOkResponse({
+    description: 'Contraseña restablecida y correo aceptado por el servidor SMTP',
+    schema: {
+      type: 'object',
+      required: ['mensaje'],
+      properties: { mensaje: { type: 'string', example: 'Contraseña restablecida y correo enviado.' } },
+    },
+  }),
+  ApiBadRequestResponse({ description: 'ID inválido' }),
+  ApiForbiddenResponse({ description: 'No se puede restablecer la contraseña del usuario de la sesión' }),
+  ApiNotFoundResponse({ description: 'Usuario no encontrado' }),
+  ApiBadGatewayResponse({ description: 'No se pudo enviar el correo; se conserva la contraseña anterior' }),
 );

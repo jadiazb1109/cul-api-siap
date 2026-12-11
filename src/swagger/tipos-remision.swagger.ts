@@ -41,12 +41,12 @@ export const ApiTiposRemision = () => ApiTags('Tipos de remision');
 
 export const ApiListarTiposRemision = () => applyDecorators(
   ApiOperation({ summary: 'Listar tipos de remision' }),
-  ApiOkResponse({ description: 'Tipos de remision ordenados por ID', schema: { type: 'array', items: tipoRemisionSchema } }),
+  ApiOkResponse({ description: 'Tipos de remision ordenados por descripción ascendente', schema: { type: 'array', items: tipoRemisionSchema } }),
 );
 
 export const ApiListarTiposRemisionActivos = () => applyDecorators(
   ApiOperation({ summary: 'Listar tipos de remision activos' }),
-  ApiOkResponse({ description: 'Tipos de remision activos ordenados por ID', schema: { type: 'array', items: tipoRemisionSchema } }),
+  ApiOkResponse({ description: 'Tipos de remision activos ordenados por descripción ascendente', schema: { type: 'array', items: tipoRemisionSchema } }),
 );
 
 export const ApiBuscarTipoRemision = () => applyDecorators(

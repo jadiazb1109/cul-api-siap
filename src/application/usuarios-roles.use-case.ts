@@ -36,7 +36,7 @@ export class UsuariosRolesUseCase {
     const asignaciones = await this.usuariosRoles.find({
       where: { usuario_id: usuarioId },
       relations: ['rol'],
-      order: { rol_id: 'ASC' },
+      order: { rol: { descripcion: 'ASC', id: 'ASC' } },
     });
     return asignaciones
       .map(({ rol }) => rol)
