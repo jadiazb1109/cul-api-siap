@@ -40,19 +40,92 @@ Ambos requieren una sesión válida y el permiso `auditoria:ver`; el detalle
 requiere también `auditoria:consultar`. Las consultas de auditoría se registran
 sin guardar sus cuerpos de respuesta para evitar duplicar los registros.
 
-`GET /api/general/auth/permisos` devuelve los permisos activos sin duplicados de
+`GET /api/admin/usuarios/me/permisos` devuelve los permisos activos sin duplicados de
 los roles activos del usuario autenticado y las páginas que tienen permisos
 configurados. Las operaciones administrativas comprueban su permiso en cada
 solicitud; si una página no tiene ningún permiso configurado, permanece abierta
-para los usuarios autenticados. Las páginas con permisos configurados requieren
+para los usuarios autenticados, excepto Profesionales, que permanece restringida
+hasta configurar sus permisos. Las páginas con permisos configurados requieren
 `:ver` y el código de la acción, incluso si ese código aún no se ha creado o está inactivo.
 La aplicación aplica los cambios de permisos a su interfaz al recargar la página.
 La exportación se realiza en el navegador: ocultar el botón no impide copiar los
 datos que el usuario ya puede consultar.
+El usuario autenticado consulta o actualiza su estilo mediante
+`GET` o `PATCH /api/admin/usuarios/me/tema`, y cambia su contraseña mediante
+`PATCH /api/admin/usuarios/me/clave`. Estas rutas y la de permisos requieren
+sesión válida, sin exigir permisos administrativos de usuarios.
+`GET /api/admin/usuarios/me/cargo` consulta el cargo del profesional activo
+asociado al usuario autenticado, o devuelve `null` si no tiene uno.
+
+El catálogo de prioridades usa la página con ID 13 y ruta `admin/prioridades`.
+Registre manualmente la página y los permisos `prioridades:ver`,
+`prioridades:adicionar`, `prioridades:modificar`, `prioridades:consultar` y
+`prioridades:exportar`, y asígnelos a los roles correspondientes. Mientras no
+se configure ningún permiso para la página, permanece abierta a usuarios
+autenticados, según el comportamiento general de permisos.
+La API permite listar, consultar, crear y modificar prioridades; la baja se
+realiza mediante `activo`. La migración crea `m_prioridades` al iniciar la API.
+
+El catálogo de cargos usa la página con ID 14 y ruta `admin/cargos`, con los
+permisos `cargos:ver`, `cargos:adicionar`, `cargos:modificar`,
+`cargos:consultar` y `cargos:exportar`. La API permite listar, consultar,
+crear y modificar cargos; la baja se realiza mediante `activo`. La migración
+crea `m_cargos` al iniciar la API.
+
+Tipos de documentos usa la página 16 y ruta `admin/tipos-documento`, con los
+permisos `tipos_documentos:ver`, `tipos_documentos:adicionar`,
+`tipos_documentos:modificar`, `tipos_documentos:consultar` y
+`tipos_documentos:exportar`. La API permite listar, consultar, crear y modificar
+tipos de documentos; la baja se realiza mediante `activo`. La migración crea
+`m_tipos_documentos` al iniciar la API.
+
+Profesionales corresponde a la página 15 y requiere los permisos
+`profesionales:ver`, `profesionales:adicionar`, `profesionales:modificar`,
+`profesionales:consultar` y `profesionales:exportar`. La API crea un solo
+profesional por usuario, relacionado con un cargo. La baja se realiza mediante
+`activo`. Los endpoints de opciones incluyen usuarios y cargos inactivos para
+conservar la visualización de relaciones existentes; la aplicación permite
+seleccionar únicamente los activos. La migración crea `profesionales` al iniciar la API.
+
+Motivos de solicitud usa la página 17 y la ruta `admin/motivos-solicitud`, con
+los permisos `motivos_solicitud:ver`, `motivos_solicitud:adicionar`,
+`motivos_solicitud:modificar`, `motivos_solicitud:consultar` y
+`motivos_solicitud:exportar`. La API permite listar, consultar, crear y
+modificar motivos; la baja se realiza mediante `activo`. La migración crea
+`m_motivos_solicitud` y agrega la relación opcional `motivo_id` a las
+solicitudes existentes.
+
+La migración crea `solicitudes_asesoria` con relaciones a los catálogos.
+`POST /api/general/solicitudes-asesoria` recibe el formulario público, valida
+sus campos condicionales y asigna automáticamente el período actual activo.
+La confirmación se envía al correo de quien remite en las remisiones y al correo
+del solicitante en los demás casos. Es obligatorio indicar el correo destinatario.
+La solicitud se registra antes del envío; la respuesta contiene `id` y
+`correo_enviado`, que indica si el servidor SMTP aceptó el mensaje. Si falla,
+la solicitud permanece registrada, se informa al usuario y el fallo se registra
+sin datos personales. No se realiza un reintento automático.
+Las rutas autenticadas `GET /api/admin/solicitudes-asesoria`,
+`GET /api/admin/solicitudes-asesoria-opciones`,
+`GET /api/admin/solicitudes-asesoria/:id` y
+`PUT /api/admin/solicitudes-asesoria/:id` usan la página 11 y los permisos
+`solicitudes_asesoria:ver`, `solicitudes_asesoria:consultar` y `solicitudes_asesoria:modificar` según
+corresponda. La exportación en la aplicación usa `solicitudes_asesoria:exportar`; estos
+permisos deben configurarse y asignarse manualmente. El historial de auditoría
+omite los cuerpos y detalles de error de estas rutas por contener datos sensibles.
+El motivo se asigna administrativamente y puede quedar sin definir; las opciones
+incluyen motivos inactivos para conservar la visualización histórica.
+La fecha de la solicitud se devuelve como hora local almacenada, sin indicador
+de zona horaria (`YYYY-MM-DDTHH:mm:ss.SSS`), para conservar la hora de PostgreSQL.
+Los períodos activos y el período actual se consultan únicamente mediante
+las rutas autenticadas `/api/admin/periodos-activos` y
+`/api/admin/periodos-actual`, con el permiso `periodos:ver`.
 
 Al crear un usuario o restablecer su contraseña, la API genera y envía por
 correo una contraseña temporal de 24 caracteres alfanuméricos, con mayúsculas,
 minúsculas y números, compatible con la política de cambio de contraseña.
+El nombre de usuario para iniciar sesión no distingue mayúsculas y minúsculas;
+la contraseña sí. Si hay usuarios activos que solo difieren en mayúsculas,
+no se permite iniciar sesión con ese nombre hasta resolver la ambigüedad.
 Al cambiar o recuperar la contraseña se permiten símbolos; se requieren al
 menos 8 caracteres, mayúscula, minúscula y número, y como máximo 72 bytes UTF-8.
 

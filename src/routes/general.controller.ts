@@ -1,11 +1,8 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { TiposSolicitudUseCase } from '../application/tipos-solicitud.use-case';
 import { ApiGeneral } from '../swagger/general.swagger';
 import { ApiListarTiposSolicitudActivos } from '../swagger/tipos-solicitud.swagger';
 import { TipoSolicitudRespuestaDto } from './dto/tipo-solicitud.dto';
-import { PeriodosUseCase } from '../application/periodos.use-case';
-import { PeriodoRespuestaDto } from './dto/periodo.dto';
-import { ApiBuscarPeriodoActual, ApiListarPeriodosActivos } from '../swagger/periodos.swagger';
 import { TiposRemisionUseCase } from '../application/tipos-remision.use-case';
 import { TipoRemisionRespuestaDto } from './dto/tipo-remision.dto';
 import { ApiListarTiposRemisionActivos } from '../swagger/tipos-remision.swagger';
@@ -21,41 +18,33 @@ import { ApiListarDepartamentosActivos } from '../swagger/departamentos.swagger'
 import { TiposIdentificacionUseCase } from '../application/tipos-identificacion.use-case';
 import { TipoIdentificacionRespuestaDto } from './dto/tipo-identificacion.dto';
 import { ApiListarTiposIdentificacionActivos } from '../swagger/tipos-identificacion.swagger';
+import { SolicitudesAsesoriaUseCase } from '../application/solicitudes-asesoria.use-case';
+import { CrearSolicitudAsesoriaDto } from './dto/solicitud-asesoria.dto';
+import { ApiCrearSolicitudAsesoria } from '../swagger/solicitudes-asesoria.swagger';
 @Controller('general')
 @ApiGeneral()
 export class GeneralController {
   constructor(
     private readonly tiposSolicitudUseCase: TiposSolicitudUseCase,
-    private readonly periodosUseCase: PeriodosUseCase,
     private readonly tiposRemisionUseCase: TiposRemisionUseCase,
     private readonly poblacionesUseCase: PoblacionesUseCase,
     private readonly programasUseCase: ProgramasUseCase,
     private readonly departamentosUseCase: DepartamentosUseCase,
     private readonly tiposIdentificacionUseCase: TiposIdentificacionUseCase,
+    private readonly solicitudesAsesoriaUseCase: SolicitudesAsesoriaUseCase,
   ) {}
+
+  @Post('solicitudes-asesoria')
+  @ApiCrearSolicitudAsesoria()
+  crearSolicitudAsesoria(@Body() datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean }> {
+    return this.solicitudesAsesoriaUseCase.crear(datos);
+  }
 
   @Get('tipos-solicitud-activos')
   @ApiListarTiposSolicitudActivos()
   async listarTiposSolicitudActivos(): Promise<TipoSolicitudRespuestaDto[]> {
     const tipos = await this.tiposSolicitudUseCase.listarActivos();
     return tipos.map(({ id, descripcion, activo }) => ({ id, descripcion, activo }));
-  }
-
-  @Get('periodos-activos')
-  @ApiListarPeriodosActivos()
-  async listarPeriodosActivos(): Promise<PeriodoRespuestaDto[]> {
-    const periodos = await this.periodosUseCase.listarActivos();
-    return periodos.map(({ id, descripcion, fecha_inicio, fecha_fin, is_actual, activo }) =>
-      ({ id, descripcion, fecha_inicio, fecha_fin, is_actual, activo }),
-    );
-  }
-
-  @Get('periodos-actual')
-  @ApiBuscarPeriodoActual()
-  async buscarPeriodoActual(): Promise<PeriodoRespuestaDto> {
-    const { id, descripcion, fecha_inicio, fecha_fin, is_actual, activo } =
-      await this.periodosUseCase.buscarActual();
-    return { id, descripcion, fecha_inicio, fecha_fin, is_actual, activo };
   }
 
   @Get('tipos-remision-activos')

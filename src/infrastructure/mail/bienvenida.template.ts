@@ -1,12 +1,4 @@
-function escaparHtml(valor: string): string {
-  return valor.replace(/[&<>"']/g, (caracter) => ({
-    '&': '&amp;',
-    '<': '&lt;',
-    '>': '&gt;',
-    '"': '&quot;',
-    "'": '&#39;',
-  })[caracter] ?? caracter);
-}
+import { escaparHtml } from './html';
 
 function crearCorreoAcceso(nombre: string, usuario: string, clave: string, restablecida: boolean): { html: string; text: string } {
   const nombreHtml = escaparHtml(nombre);
