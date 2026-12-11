@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/comm
 import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { ProgramasUseCase } from '../application/programas.use-case';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { ProgramaDto, ProgramaIdDto, ProgramaRespuestaDto } from './dto/programa.dto';
 import {
   ApiActualizarPrograma,
@@ -16,11 +17,12 @@ import {
 @ApiProgramas()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, invalido o expirado' })
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermisosGuard)
 export class ProgramasController {
   constructor(private readonly useCase: ProgramasUseCase) {}
 
   @Get('programas')
+  @RequierePermiso({ pagina_id: 9, codigo: 'programas:ver' })
   @ApiListarProgramas()
   async listar(): Promise<ProgramaRespuestaDto[]> {
     const programas = await this.useCase.listar();
@@ -28,6 +30,7 @@ export class ProgramasController {
   }
 
   @Get('programas-activos')
+  @RequierePermiso({ pagina_id: 9, codigo: 'programas:ver' })
   @ApiListarProgramasActivos()
   async listarActivos(): Promise<ProgramaRespuestaDto[]> {
     const programas = await this.useCase.listarActivos();
@@ -35,6 +38,7 @@ export class ProgramasController {
   }
 
   @Get('programas/:id')
+  @RequierePermiso({ pagina_id: 9, codigo: 'programas:consultar' })
   @ApiBuscarPrograma()
   async buscar(@Param() params: ProgramaIdDto): Promise<ProgramaRespuestaDto> {
     const { id, descripcion, activo } = await this.useCase.buscar(params.id);
@@ -42,6 +46,7 @@ export class ProgramasController {
   }
 
   @Post('programas')
+  @RequierePermiso({ pagina_id: 9, codigo: 'programas:adicionar' })
   @ApiCrearPrograma()
   async crear(@Body() dto: ProgramaDto): Promise<ProgramaRespuestaDto> {
     const { id, descripcion, activo } = await this.useCase.crear(dto.descripcion, dto.activo);
@@ -49,6 +54,7 @@ export class ProgramasController {
   }
 
   @Put('programas/:id')
+  @RequierePermiso({ pagina_id: 9, codigo: 'programas:modificar' })
   @ApiActualizarPrograma()
   async actualizar(
     @Param() params: ProgramaIdDto,

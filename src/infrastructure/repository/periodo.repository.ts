@@ -12,11 +12,11 @@ export class PeriodoRepository implements PeriodoRepositoryPort {
   ) {}
 
   listar(): Promise<Periodo[]> {
-    return this.repository.find({ order: { id: 'ASC' } });
+    return this.repository.find({ order: { descripcion: 'DESC', id: 'ASC' } });
   }
 
   listarActivos(): Promise<Periodo[]> {
-    return this.repository.find({ where: { activo: true }, order: { id: 'ASC' } });
+    return this.repository.find({ where: { activo: true }, order: { descripcion: 'DESC', id: 'ASC' } });
   }
 
   buscarActual(): Promise<Periodo | null> {

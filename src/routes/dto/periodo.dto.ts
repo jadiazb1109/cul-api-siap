@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsInt, IsISO8601, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { IsBoolean, IsInt, IsISO8601, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 export class PeriodoDto {
   @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
@@ -8,10 +8,12 @@ export class PeriodoDto {
   @MaxLength(200)
   descripcion: string;
 
-  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'La fecha de inicio debe tener el formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'La fecha de inicio debe ser una fecha válida' })
   fecha_inicio: string;
 
-  @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'La fecha de fin debe tener el formato YYYY-MM-DD' })
+  @IsISO8601({ strict: true }, { message: 'La fecha de fin debe ser una fecha válida' })
   fecha_fin: string;
 
   @ValidateIf((_object, value: unknown) => value !== undefined)

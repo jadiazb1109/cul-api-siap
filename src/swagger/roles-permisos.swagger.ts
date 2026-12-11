@@ -16,7 +16,7 @@ const permisoSchema = {
 export const ApiListarPermisosRol = () => applyDecorators(
   ApiOperation({ summary: 'Listar permisos asignados a un rol' }),
   ApiParam({ name: 'id', description: 'Identificador del rol', schema: { type: 'integer', minimum: 1 } }),
-  ApiOkResponse({ description: 'Permisos asignados al rol', schema: { type: 'array', items: permisoSchema } }),
+  ApiOkResponse({ description: 'Permisos asignados al rol ordenados por título de página y código ascendentes', schema: { type: 'array', items: permisoSchema } }),
   ApiBadRequestResponse({ description: 'ID invalido' }),
   ApiNotFoundResponse({ description: 'Rol no encontrado' }),
 );
@@ -39,7 +39,7 @@ export const ApiAsignarPermisosRol = () => applyDecorators(
       },
     },
   }),
-  ApiOkResponse({ description: 'Asignaciones reemplazadas y permisos actuales', schema: { type: 'array', items: permisoSchema } }),
+  ApiOkResponse({ description: 'Asignaciones reemplazadas y permisos actuales ordenados por título de página y código ascendentes', schema: { type: 'array', items: permisoSchema } }),
   ApiBadRequestResponse({ description: 'Datos invalidos' }),
   ApiNotFoundResponse({ description: 'Rol o uno de los permisos no encontrado' }),
 );

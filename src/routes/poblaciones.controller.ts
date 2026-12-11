@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/comm
 import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { PoblacionesUseCase } from '../application/poblaciones.use-case';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { PoblacionDto, PoblacionIdDto, PoblacionRespuestaDto } from './dto/poblacion.dto';
 import {
   ApiActualizarPoblacion,
@@ -16,11 +17,12 @@ import {
 @ApiPoblaciones()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, invalido o expirado' })
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermisosGuard)
 export class PoblacionesController {
   constructor(private readonly useCase: PoblacionesUseCase) {}
 
   @Get('poblaciones')
+  @RequierePermiso({ pagina_id: 8, codigo: 'poblaciones:ver' })
   @ApiListarPoblaciones()
   async listar(): Promise<PoblacionRespuestaDto[]> {
     const poblaciones = await this.useCase.listar();
@@ -28,6 +30,7 @@ export class PoblacionesController {
   }
 
   @Get('poblaciones-activas')
+  @RequierePermiso({ pagina_id: 8, codigo: 'poblaciones:ver' })
   @ApiListarPoblacionesActivas()
   async listarActivas(): Promise<PoblacionRespuestaDto[]> {
     const poblaciones = await this.useCase.listarActivos();
@@ -35,12 +38,14 @@ export class PoblacionesController {
   }
 
   @Get('poblaciones/:id')
+  @RequierePermiso({ pagina_id: 8, codigo: 'poblaciones:consultar' })
   @ApiBuscarPoblacion()
   async buscar(@Param() params: PoblacionIdDto): Promise<PoblacionRespuestaDto> {
     return this.respuesta(await this.useCase.buscar(params.id));
   }
 
   @Post('poblaciones')
+  @RequierePermiso({ pagina_id: 8, codigo: 'poblaciones:adicionar' })
   @ApiCrearPoblacion()
   async crear(@Body() dto: PoblacionDto): Promise<PoblacionRespuestaDto> {
     const poblacion = await this.useCase.crear({
@@ -52,6 +57,7 @@ export class PoblacionesController {
   }
 
   @Put('poblaciones/:id')
+  @RequierePermiso({ pagina_id: 8, codigo: 'poblaciones:modificar' })
   @ApiActualizarPoblacion()
   async actualizar(
     @Param() params: PoblacionIdDto,

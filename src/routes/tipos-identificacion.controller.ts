@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/comm
 import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { TiposIdentificacionUseCase } from '../application/tipos-identificacion.use-case';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import {
   TipoIdentificacionDto,
   TipoIdentificacionIdDto,
@@ -20,11 +21,12 @@ import {
 @ApiTiposIdentificacion()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, invalido o expirado' })
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermisosGuard)
 export class TiposIdentificacionController {
   constructor(private readonly useCase: TiposIdentificacionUseCase) {}
 
   @Get('tipos-identificacion')
+  @RequierePermiso({ pagina_id: 5, codigo: 'tipos_identificacion:ver' })
   @ApiListarTiposIdentificacion()
   async listar(): Promise<TipoIdentificacionRespuestaDto[]> {
     const tipos = await this.useCase.listar();
@@ -32,6 +34,7 @@ export class TiposIdentificacionController {
   }
 
   @Get('tipos-identificacion-activos')
+  @RequierePermiso({ pagina_id: 5, codigo: 'tipos_identificacion:ver' })
   @ApiListarTiposIdentificacionActivos()
   async listarActivos(): Promise<TipoIdentificacionRespuestaDto[]> {
     const tipos = await this.useCase.listarActivos();
@@ -39,12 +42,14 @@ export class TiposIdentificacionController {
   }
 
   @Get('tipos-identificacion/:id')
+  @RequierePermiso({ pagina_id: 5, codigo: 'tipos_identificacion:consultar' })
   @ApiBuscarTipoIdentificacion()
   async buscar(@Param() params: TipoIdentificacionIdDto): Promise<TipoIdentificacionRespuestaDto> {
     return this.respuesta(await this.useCase.buscar(params.id));
   }
 
   @Post('tipos-identificacion')
+  @RequierePermiso({ pagina_id: 5, codigo: 'tipos_identificacion:adicionar' })
   @ApiCrearTipoIdentificacion()
   async crear(@Body() dto: TipoIdentificacionDto): Promise<TipoIdentificacionRespuestaDto> {
     const tipo = await this.useCase.crear(dto.abreviatura, dto.descripcion, dto.activo);
@@ -52,6 +57,7 @@ export class TiposIdentificacionController {
   }
 
   @Put('tipos-identificacion/:id')
+  @RequierePermiso({ pagina_id: 5, codigo: 'tipos_identificacion:modificar' })
   @ApiActualizarTipoIdentificacion()
   async actualizar(
     @Param() params: TipoIdentificacionIdDto,

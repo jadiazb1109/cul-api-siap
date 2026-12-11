@@ -2,6 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { DatosInvalidosError, RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
 import { PERIODO_REPOSITORY, Periodo, PeriodoRepository } from '../domain/periodo';
 
+const PERIODO_ACTUAL_REQUERIDO = 'Se necesita un período actual. Marque este período como actual.';
+const PERIODO_ACTUAL_ACTIVO_REQUERIDO = 'Se necesita un período actual activo.';
+
 @Injectable()
 export class PeriodosUseCase {
   constructor(@Inject(PERIODO_REPOSITORY) private readonly repository: PeriodoRepository) {}
@@ -26,8 +29,11 @@ export class PeriodosUseCase {
     return periodo;
   }
 
-  crear(datos: Omit<Periodo, 'id' | 'created_at' | 'updated_at'>): Promise<Periodo> {
+  async crear(datos: Omit<Periodo, 'id' | 'created_at' | 'updated_at'>): Promise<Periodo> {
     this.validar(datos);
+    if (!datos.is_actual && !(await this.repository.buscarActual())) {
+      throw new DatosInvalidosError(PERIODO_ACTUAL_REQUERIDO);
+    }
     return this.repository.crear(datos);
   }
 
@@ -41,6 +47,12 @@ export class PeriodosUseCase {
       is_actual: datos.is_actual ?? actual.is_actual,
       activo: datos.activo ?? actual.activo,
     });
+    if (!(datos.is_actual ?? actual.is_actual)) {
+      const periodoActual = await this.repository.buscarActual();
+      if (!periodoActual || !periodoActual.activo || periodoActual.id === id) {
+        throw new DatosInvalidosError(PERIODO_ACTUAL_ACTIVO_REQUERIDO);
+      }
+    }
     const periodo = await this.repository.actualizar(id, datos);
     if (!periodo) throw new RecursoNoEncontradoError('Periodo no encontrado');
     return periodo;

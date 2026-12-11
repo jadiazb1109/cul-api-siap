@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/comm
 import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { TiposRemisionUseCase } from '../application/tipos-remision.use-case';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { TipoRemisionDto, TipoRemisionIdDto, TipoRemisionRespuestaDto } from './dto/tipo-remision.dto';
 import {
   ApiActualizarTipoRemision,
@@ -16,11 +17,12 @@ import {
 @ApiTiposRemision()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, invalido o expirado' })
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermisosGuard)
 export class TiposRemisionController {
   constructor(private readonly useCase: TiposRemisionUseCase) {}
 
   @Get('tipos-remision')
+  @RequierePermiso({ pagina_id: 7, codigo: 'tipos_remision:ver' })
   @ApiListarTiposRemision()
   async listar(): Promise<TipoRemisionRespuestaDto[]> {
     const tipos = await this.useCase.listar();
@@ -28,6 +30,7 @@ export class TiposRemisionController {
   }
 
   @Get('tipos-remision-activos')
+  @RequierePermiso({ pagina_id: 7, codigo: 'tipos_remision:ver' })
   @ApiListarTiposRemisionActivos()
   async listarActivos(): Promise<TipoRemisionRespuestaDto[]> {
     const tipos = await this.useCase.listarActivos();
@@ -35,6 +38,7 @@ export class TiposRemisionController {
   }
 
   @Get('tipos-remision/:id')
+  @RequierePermiso({ pagina_id: 7, codigo: 'tipos_remision:consultar' })
   @ApiBuscarTipoRemision()
   async buscar(@Param() params: TipoRemisionIdDto): Promise<TipoRemisionRespuestaDto> {
     const { id, descripcion, activo } = await this.useCase.buscar(params.id);
@@ -42,6 +46,7 @@ export class TiposRemisionController {
   }
 
   @Post('tipos-remision')
+  @RequierePermiso({ pagina_id: 7, codigo: 'tipos_remision:adicionar' })
   @ApiCrearTipoRemision()
   async crear(@Body() dto: TipoRemisionDto): Promise<TipoRemisionRespuestaDto> {
     const { id, descripcion, activo } = await this.useCase.crear(dto.descripcion, dto.activo);
@@ -49,6 +54,7 @@ export class TiposRemisionController {
   }
 
   @Put('tipos-remision/:id')
+  @RequierePermiso({ pagina_id: 7, codigo: 'tipos_remision:modificar' })
   @ApiActualizarTipoRemision()
   async actualizar(
     @Param() params: TipoRemisionIdDto,

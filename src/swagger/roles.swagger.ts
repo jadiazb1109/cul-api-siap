@@ -41,12 +41,12 @@ export const ApiRoles = () => ApiTags('Roles');
 
 export const ApiListarRoles = () => applyDecorators(
   ApiOperation({ summary: 'Listar roles' }),
-  ApiOkResponse({ description: 'Roles ordenados por ID', schema: { type: 'array', items: rolSchema } }),
+  ApiOkResponse({ description: 'Roles ordenados por descripción ascendente', schema: { type: 'array', items: rolSchema } }),
 );
 
 export const ApiListarRolesActivos = () => applyDecorators(
   ApiOperation({ summary: 'Listar roles activos' }),
-  ApiOkResponse({ description: 'Roles activos ordenados por ID', schema: { type: 'array', items: rolSchema } }),
+  ApiOkResponse({ description: 'Roles activos ordenados por descripción ascendente', schema: { type: 'array', items: rolSchema } }),
 );
 
 export const ApiBuscarRol = () => applyDecorators(

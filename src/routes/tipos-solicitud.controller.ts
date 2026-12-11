@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/comm
 import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { TiposSolicitudUseCase } from '../application/tipos-solicitud.use-case';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { TipoSolicitudDto, TipoSolicitudIdDto, TipoSolicitudRespuestaDto } from './dto/tipo-solicitud.dto';
 import {
   ApiActualizarTipoSolicitud,
@@ -16,11 +17,12 @@ import {
 @ApiTiposSolicitud()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, inválido o expirado' })
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermisosGuard)
 export class TiposSolicitudController {
   constructor(private readonly useCase: TiposSolicitudUseCase) {}
 
   @Get('tipos-solicitud')
+  @RequierePermiso({ pagina_id: 6, codigo: 'tipos_solicitud:ver' })
   @ApiListarTiposSolicitud()
   async listar(): Promise<TipoSolicitudRespuestaDto[]> {
     const tipos = await this.useCase.listar();
@@ -28,6 +30,7 @@ export class TiposSolicitudController {
   }
 
   @Get('tipos-solicitud-activos')
+  @RequierePermiso({ pagina_id: 6, codigo: 'tipos_solicitud:ver' })
   @ApiListarTiposSolicitudActivos()
   async listarActivos(): Promise<TipoSolicitudRespuestaDto[]> {
     const tipos = await this.useCase.listarActivos();
@@ -35,6 +38,7 @@ export class TiposSolicitudController {
   }
 
   @Get('tipos-solicitud/:id')
+  @RequierePermiso({ pagina_id: 6, codigo: 'tipos_solicitud:consultar' })
   @ApiBuscarTipoSolicitud()
   async buscar(@Param() params: TipoSolicitudIdDto): Promise<TipoSolicitudRespuestaDto> {
     const { id, descripcion, activo } = await this.useCase.buscar(params.id);
@@ -42,6 +46,7 @@ export class TiposSolicitudController {
   }
 
   @Post('tipos-solicitud')
+  @RequierePermiso({ pagina_id: 6, codigo: 'tipos_solicitud:adicionar' })
   @ApiCrearTipoSolicitud()
   async crear(@Body() dto: TipoSolicitudDto): Promise<TipoSolicitudRespuestaDto> {
     const { id, descripcion, activo } = await this.useCase.crear(dto.descripcion, dto.activo);
@@ -49,6 +54,7 @@ export class TiposSolicitudController {
   }
 
   @Put('tipos-solicitud/:id')
+  @RequierePermiso({ pagina_id: 6, codigo: 'tipos_solicitud:modificar' })
   @ApiActualizarTipoSolicitud()
   async actualizar(
     @Param() params: TipoSolicitudIdDto,

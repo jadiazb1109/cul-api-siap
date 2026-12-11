@@ -13,6 +13,7 @@ export function configurarSwagger(app: INestApplication): void {
     .setVersion('1.0.1')    
     .addTag('Health')
     .addTag('General')    
+    .addTag('Auditoría')
     .addTag('Departamentos')  
     .addTag('Tipos de identificacion')
     .addTag('Tipos de remision')

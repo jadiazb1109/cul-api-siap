@@ -47,12 +47,12 @@ export const ApiPeriodos = () => ApiTags('Periodos');
 
 export const ApiListarPeriodos = () => applyDecorators(
   ApiOperation({ summary: 'Listar periodos' }),
-  ApiOkResponse({ description: 'Periodos ordenados por ID', schema: { type: 'array', items: periodoSchema } }),
+  ApiOkResponse({ description: 'Periodos ordenados por descripción descendente', schema: { type: 'array', items: periodoSchema } }),
 );
 
 export const ApiListarPeriodosActivos = () => applyDecorators(
   ApiOperation({ summary: 'Listar periodos activos' }),
-  ApiOkResponse({ description: 'Periodos activos ordenados por ID', schema: { type: 'array', items: periodoSchema } }),
+  ApiOkResponse({ description: 'Periodos activos ordenados por descripción descendente', schema: { type: 'array', items: periodoSchema } }),
 );
 
 export const ApiBuscarPeriodo = () => applyDecorators(
@@ -73,7 +73,7 @@ export const ApiCrearPeriodo = () => applyDecorators(
   ApiOperation({ summary: 'Crear un periodo' }),
   ApiBody({ schema: periodoInputSchema }),
   ApiCreatedResponse({ description: 'Periodo creado', schema: periodoSchema }),
-  ApiBadRequestResponse({ description: 'Datos inválidos' }),
+  ApiBadRequestResponse({ description: 'Datos inválidos, fechas fuera del formato YYYY-MM-DD o falta un periodo actual' }),
   ApiConflictResponse({ description: 'Ya existe un periodo actual o los datos entran en conflicto' }),
 );
 
@@ -82,7 +82,7 @@ export const ApiActualizarPeriodo = () => applyDecorators(
   idParam(),
   ApiBody({ schema: periodoInputSchema }),
   ApiOkResponse({ description: 'Periodo actualizado', schema: periodoSchema }),
-  ApiBadRequestResponse({ description: 'ID o datos inválidos' }),
+  ApiBadRequestResponse({ description: 'ID o datos inválidos, fechas fuera del formato YYYY-MM-DD o falta un periodo actual activo al guardar un periodo no actual' }),
   ApiNotFoundResponse({ description: 'Periodo no encontrado' }),
   ApiConflictResponse({ description: 'Ya existe otro periodo actual' }),
 );

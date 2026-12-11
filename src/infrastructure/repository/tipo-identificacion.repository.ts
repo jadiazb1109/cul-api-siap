@@ -15,11 +15,11 @@ export class TipoIdentificacionRepository implements TipoIdentificacionRepositor
   ) {}
 
   listar(): Promise<TipoIdentificacion[]> {
-    return this.repository.find({ order: { id: 'ASC' } });
+    return this.repository.find({ order: { descripcion: 'ASC', id: 'ASC' } });
   }
 
   listarActivos(): Promise<TipoIdentificacion[]> {
-    return this.repository.find({ where: { activo: true }, order: { id: 'ASC' } });
+    return this.repository.find({ where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } });
   }
 
   buscar(id: number): Promise<TipoIdentificacion | null> {

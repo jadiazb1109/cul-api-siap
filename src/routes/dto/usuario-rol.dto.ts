@@ -1,5 +1,5 @@
 import { Type } from 'class-transformer';
-import { ArrayUnique, IsArray, IsBoolean, IsEmail, IsInt, IsOptional, IsString, MaxLength, Min, MinLength } from 'class-validator';
+import { ArrayUnique, IsArray, IsBoolean, IsEmail, IsInt, IsString, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 export class AsignarRolesDto {
   @IsArray()
@@ -32,51 +32,30 @@ export class UsuarioDto {
   @MaxLength(150)
   correo: string;
 
-  @IsString()
-  @MinLength(8)
-  @MaxLength(255)
-  clave: string;
-
-  @IsOptional()
-  @MaxLength(40)
-  @IsString()
-  tema_dx?: string;
-
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsBoolean()
   activo?: boolean;
 }
 
 export class UsuarioActualizarDto {
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MinLength(1)
   @MaxLength(60)
   usuario?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsString()
   @MinLength(1)
   @MaxLength(120)
   nombre?: string;
 
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsEmail()
   @MaxLength(150)
   correo?: string;
 
-  @IsOptional()
-  @IsString()
-  @MinLength(8)
-  @MaxLength(255)
-  clave?: string;
-
-  @IsOptional()
-  @MaxLength(40)
-  @IsString()
-  tema_dx?: string;
-
-  @IsOptional()
+  @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsBoolean()
   activo?: boolean;
 }
@@ -88,4 +67,8 @@ export class UsuarioRespuestaDto {
   correo: string;
   tema_dx: string | null;
   activo: boolean;
+}
+
+export class UsuarioCreadoDto extends UsuarioRespuestaDto {
+  correo_enviado: boolean;
 }

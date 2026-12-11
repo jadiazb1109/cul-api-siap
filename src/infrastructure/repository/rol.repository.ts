@@ -12,11 +12,11 @@ export class RolRepository implements RolRepositoryPort {
   ) {}
 
   listar(): Promise<Rol[]> {
-    return this.repository.find({ order: { id: 'ASC' } });
+    return this.repository.find({ order: { descripcion: 'ASC', id: 'ASC' } });
   }
 
   listarActivos(): Promise<Rol[]> {
-    return this.repository.find({ where: { activo: true }, order: { id: 'ASC' } });
+    return this.repository.find({ where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } });
   }
 
   buscar(id: number): Promise<Rol | null> {

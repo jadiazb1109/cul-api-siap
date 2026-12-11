@@ -61,7 +61,11 @@ export class HttpLogInterceptor implements NestInterceptor {
         path: request.originalUrl?.slice(0, 255) ?? request.url.slice(0, 255),
         status_code: statusCode,
         request_body: this.serializarRedactado(request.body),
-        response_body: error === null ? this.serializarRedactado(responseBody) : null,
+        response_body: error === null
+          ? request.method === 'GET' && /^\/api\/admin\/auditoria(?:\/|$)/.test(request.path)
+            ? '[Respuesta de auditoría omitida]'
+            : this.serializarRedactado(responseBody)
+          : null,
         error_body: error === null ? null : this.serializarRedactado(this.serializarError(error)),
         ip_address: this.obtenerIp(request).slice(0, 64),
         user_agent: String(request.headers['user-agent'] ?? '').slice(0, 255),
@@ -142,7 +146,7 @@ export class HttpLogInterceptor implements NestInterceptor {
   }
 
   private redactarTexto(value: string): string {
-    const patrones = ['authorization', 'cookie', 'clave', 'password', 'access_token', 'refresh_token'];
+    const patrones = ['authorization', 'cookie', 'clave', 'password', 'access_token', 'refresh_token', 'codigo_seguridad'];
     const lower = value.toLowerCase();
     if (patrones.every((patron) => !lower.includes(patron))) return value.slice(0, 65535);
     return '[Contenido redactado]';
@@ -154,7 +158,7 @@ export class HttpLogInterceptor implements NestInterceptor {
       return Object.fromEntries(
         Object.entries(value).map(([key, item]) => [
           key,
-          /^(clave|password|pass|authorization|cookie|access[_-]?token|refresh[_-]?token)$/i.test(key)
+          /^(clave(?:[_-].*)?|password|pass|authorization|cookie|access[_-]?token|refresh[_-]?token|codigo[_-]?seguridad)$/i.test(key)
             ? '[Redactado]'
             : this.redactarObjeto(item),
         ]),

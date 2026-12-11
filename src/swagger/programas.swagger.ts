@@ -41,12 +41,12 @@ export const ApiProgramas = () => ApiTags('Programas');
 
 export const ApiListarProgramas = () => applyDecorators(
   ApiOperation({ summary: 'Listar programas' }),
-  ApiOkResponse({ description: 'Programas ordenados por ID', schema: { type: 'array', items: programaSchema } }),
+  ApiOkResponse({ description: 'Programas ordenados por descripción ascendente', schema: { type: 'array', items: programaSchema } }),
 );
 
 export const ApiListarProgramasActivos = () => applyDecorators(
   ApiOperation({ summary: 'Listar programas activos' }),
-  ApiOkResponse({ description: 'Programas activos ordenados por ID', schema: { type: 'array', items: programaSchema } }),
+  ApiOkResponse({ description: 'Programas activos ordenados por descripción ascendente', schema: { type: 'array', items: programaSchema } }),
 );
 
 export const ApiBuscarPrograma = () => applyDecorators(

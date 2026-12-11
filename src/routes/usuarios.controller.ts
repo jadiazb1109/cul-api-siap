@@ -1,11 +1,14 @@
-import { Body, Controller, Get, Param, Post, Put, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { Request } from 'express';
+import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
+import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { UsuariosRolesUseCase } from '../application/usuarios-roles.use-case';
 import { UsuariosUseCase } from '../application/usuarios.use-case';
 import {
   AsignarRolesDto,
   UsuarioActualizarDto,
+  UsuarioCreadoDto,
   UsuarioDto,
   UsuarioIdDto,
   UsuarioRespuestaDto,
@@ -21,13 +24,14 @@ import {
   ApiCrearUsuario,
   ApiListarUsuarios,
   ApiListarUsuariosActivos,
+  ApiRestablecerClave,
 } from '../swagger/usuarios.swagger';
 
 @Controller('admin')
 @ApiUsuarios()
 @ApiBearerAuth('bearer')
 @ApiUnauthorizedResponse({ description: 'Token no proporcionado, invalido o expirado' })
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, PermisosGuard)
 export class UsuariosController {
   constructor(
     private readonly useCase: UsuariosRolesUseCase,
@@ -35,6 +39,7 @@ export class UsuariosController {
   ) {}
 
   @Get('usuarios')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:ver' })
   @ApiListarUsuarios()
   async listar(): Promise<UsuarioRespuestaDto[]> {
     const usuarios = await this.usuariosUseCase.listar();
@@ -42,6 +47,7 @@ export class UsuariosController {
   }
 
   @Get('usuarios-activos')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:ver' })
   @ApiListarUsuariosActivos()
   async listarActivos(): Promise<UsuarioRespuestaDto[]> {
     const usuarios = await this.usuariosUseCase.listarActivos();
@@ -49,33 +55,54 @@ export class UsuariosController {
   }
 
   @Get('usuarios/:id')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:consultar' })
   @ApiBuscarUsuario()
   async buscar(@Param() params: UsuarioIdDto): Promise<UsuarioRespuestaDto> {
     return this.respuesta(await this.usuariosUseCase.buscar(params.id));
   }
 
   @Post('usuarios')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:adicionar' })
   @ApiCrearUsuario()
-  async crear(@Body() dto: UsuarioDto): Promise<UsuarioRespuestaDto> {
-    return this.respuesta(await this.usuariosUseCase.crear(dto));
+  async crear(@Body() dto: UsuarioDto): Promise<UsuarioCreadoDto> {
+    const resultado = await this.usuariosUseCase.crear(dto);
+    return { ...this.respuesta(resultado.usuario), correo_enviado: resultado.correo_enviado };
   }
 
   @Put('usuarios/:id')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:modificar' })
   @ApiActualizarUsuario()
   async actualizar(
     @Param() params: UsuarioIdDto,
     @Body() dto: UsuarioActualizarDto,
   ): Promise<UsuarioRespuestaDto> {
+    if (Object.values(dto).every((value) => value === undefined)) {
+      throw new BadRequestException('Debe proporcionar datos para actualizar');
+    }
     return this.respuesta(await this.usuariosUseCase.actualizar(params.id, dto));
   }
 
+  @Post('usuarios/:id/restablecer-clave')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:restablecer_clave' })
+  @HttpCode(HttpStatus.OK)
+  @ApiRestablecerClave()
+  async restablecerClave(
+    @Param() params: UsuarioIdDto,
+    @Req() request: Request & { usuario: JwtPayload },
+  ): Promise<{ mensaje: string }> {
+    await this.usuariosUseCase.restablecerClave(params.id, request.usuario.sub);
+    return { mensaje: 'Contraseña restablecida y correo enviado.' };
+  }
+
   @Get('usuarios/:id/roles')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:ver' }, { pagina_id: 1, codigo: 'usuarios:asignar_rol' })
   @ApiListarRolesUsuario()
   listarRoles(@Param() params: UsuarioIdDto) {
     return this.useCase.listarRolesPorUsuario(params.id);
   }
 
   @Post('usuarios/:id/roles/asignar')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:asignar_rol' })
   @ApiAsignarRolesUsuario()
   asignarRoles(@Param() params: UsuarioIdDto, @Body() dto: AsignarRolesDto) {
     return this.useCase.asignarRoles(params.id, dto.rol_ids);
