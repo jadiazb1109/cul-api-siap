@@ -92,6 +92,9 @@ import { MotivoSolicitudRepository } from './infrastructure/repository/motivo-so
 import { MotivosSolicitudUseCase } from './application/motivos-solicitud.use-case';
 import { MOTIVO_SOLICITUD_REPOSITORY } from './domain/motivo-solicitud';
 import { MotivosSolicitudController } from './routes/motivos-solicitud.controller';
+import { SolicitudDocumentoEntity } from './infrastructure/db/entities/solicitud-documento.entity';
+import { SolicitudesDocumentosUseCase } from './application/solicitudes-documentos.use-case';
+import { SolicitudesDocumentosController } from './routes/solicitudes-documentos.controller';
 
 @Module({
   imports: [
@@ -99,10 +102,10 @@ import { MotivosSolicitudController } from './routes/motivos-solicitud.controlle
       useFactory: () => dataSource.options,
       dataSourceFactory: () => dataSource.initialize(),
     }),
-    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, SolicitudAsesoriaEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
+    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, TiposDocumentoController, MotivosSolicitudController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, TiposDocumentoController, MotivosSolicitudController, SolicitudesDocumentosController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -116,6 +119,7 @@ import { MotivosSolicitudController } from './routes/motivos-solicitud.controlle
     TiposDocumentoUseCase,
     MotivosSolicitudUseCase,
     SolicitudesAsesoriaUseCase,
+    SolicitudesDocumentosUseCase,
     TiposIdentificacionUseCase,
     RolesUseCase,
     UsuariosRolesUseCase,
