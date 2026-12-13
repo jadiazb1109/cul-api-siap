@@ -178,7 +178,7 @@ export class SolicitudesAsesoriaUseCase {
   async opciones() {
     const manager = this.solicitudes.manager;
     const [periodos, prioridades, motivos, tiposIdentificacion, profesionales] = await Promise.all([
-      manager.find(PeriodoEntity, { select: { id: true, descripcion: true, activo: true }, order: { id: 'DESC' } }),
+      manager.find(PeriodoEntity, { select: { id: true, descripcion: true, activo: true, is_actual: true }, order: { id: 'DESC' } }),
       manager.find(PrioridadEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.find(MotivoSolicitudEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.find(TipoIdentificacionEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),

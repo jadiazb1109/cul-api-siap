@@ -73,7 +73,7 @@ export const ApiListarSolicitudesAsesoria = () => applyDecorators(
 
 export const ApiOpcionesSolicitudesAsesoria = () => applyDecorators(
   ApiOperation({ summary: 'Listar opciones para administrar solicitudes' }),
-  ApiOkResponse({ description: 'Períodos, prioridades, motivos, profesionales con cargo y tipos de identificación' }),
+  ApiOkResponse({ description: 'Períodos con indicador is_actual, prioridades, motivos, profesionales con cargo y tipos de identificación' }),
 );
 
 export const ApiBuscarSolicitudAsesoria = () => applyDecorators(

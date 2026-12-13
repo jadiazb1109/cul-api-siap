@@ -120,6 +120,32 @@ Los períodos activos y el período actual se consultan únicamente mediante
 las rutas autenticadas `/api/admin/periodos-activos` y
 `/api/admin/periodos-actual`, con el permiso `periodos:ver`.
 
+Los documentos de solicitud se guardan en el volumen Docker
+`documentos_solicitudes`, fuera de la imagen. Se debe respaldar ese volumen junto
+con la base de datos; no debe publicarse como directorio web. La API usa
+`DOCUMENTOS_DIR` para localizarlo. Los archivos tienen nombres UUID, y se
+aceptan PDF, JPG/JPEG, PNG, GIF, WEBP, DOC y DOCX de hasta 20 MiB, verificando
+su firma. La descripción es opcional. El proxy inverso externo debe admitir al
+menos 21 MiB por petición.
+Los nuevos archivos se guardan en `DOCUMENTOS_DIR/solicitudes/<id-solicitud>/`;
+los archivos guardados anteriormente permanecen en su ubicación original y
+siguen siendo accesibles.
+La migración crea `solicitudes_documentos` al iniciar la API.
+
+Las rutas de documentos están protegidas por los permisos de la página 11:
+`solicitudes_documentos:ver`, `solicitudes_documentos:adicionar` y
+`solicitudes_documentos:eliminar`. Deben registrarse y asignarse a los roles;
+el permiso `ver` también es necesario para adicionar o eliminar. Son:
+
+- `GET /api/admin/solicitudes-asesoria/documentos/tipos` (adicionar).
+- `GET` y `POST /api/admin/solicitudes-asesoria/:id/documentos` (listar y cargar).
+- `GET /api/admin/solicitudes-asesoria/:id/documentos/:documentoId/contenido`.
+- `DELETE /api/admin/solicitudes-asesoria/:id/documentos/:documentoId`.
+
+La eliminación es lógica: el registro y archivo permanecen disponibles y la
+lista identifica el documento como eliminado. El contenido se entrega solo a
+usuarios autorizados; los archivos Word se descargan para abrirlos.
+
 Al crear un usuario o restablecer su contraseña, la API genera y envía por
 correo una contraseña temporal de 24 caracteres alfanuméricos, con mayúsculas,
 minúsculas y números, compatible con la política de cambio de contraseña.

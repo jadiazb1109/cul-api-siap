@@ -40,6 +40,9 @@ services:
       - SMTP_PASS=${SMTP_PASS:-}
       - SMTP_FROM=${SMTP_FROM:-}
       - SMTP_FROM_NAME=${SMTP_FROM_NAME:-}
+      - DOCUMENTOS_DIR=/app/documentos
+    volumes:
+      - documentos_solicitudes:/app/documentos
     depends_on:
       cul-siap-db:
         condition: service_started
@@ -47,3 +50,5 @@ services:
       - intranet
 networks:
   intranet:
+volumes:
+  documentos_solicitudes:
