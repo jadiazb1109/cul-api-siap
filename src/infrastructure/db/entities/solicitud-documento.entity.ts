@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
 @Entity('solicitudes_documentos')
 export class SolicitudDocumentoEntity {
@@ -14,6 +14,9 @@ export class SolicitudDocumentoEntity {
   @Column({ type: 'integer' })
   id_solicitud: number;
 
+  @Column({ type: 'integer', nullable: true })
+  usuario_id: number | null;
+
   @Column({ type: 'varchar', length: 500 })
   descripcion: string;
 
@@ -28,4 +31,10 @@ export class SolicitudDocumentoEntity {
 
   @Column({ type: 'boolean', default: true })
   activo: boolean;
+
+  @CreateDateColumn({ type: 'timestamp' })
+  created_at: Date;
+
+  @UpdateDateColumn({ type: 'timestamp', nullable: true })
+  updated_at: Date | null;
 }

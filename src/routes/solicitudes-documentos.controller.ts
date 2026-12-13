@@ -1,9 +1,9 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, ParseIntPipe, Post, Req, Res, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { Response } from 'express';
+import { Request, Response } from 'express';
 import { SolicitudesDocumentosUseCase } from '../application/solicitudes-documentos.use-case';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
 import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { CrearSolicitudDocumentoDto } from './dto/solicitud-documento.dto';
 
@@ -36,8 +36,8 @@ export class SolicitudesDocumentosController {
   @ApiBody({ schema: { type: 'object', required: ['tipo_id', 'archivo'], properties: {
     tipo_id: { type: 'integer' }, descripcion: { type: 'string', maxLength: 500 }, archivo: { type: 'string', format: 'binary' },
   } } })
-  crear(@Param('solicitudId', ParseIntPipe) solicitudId: number, @Body() datos: CrearSolicitudDocumentoDto, @UploadedFile() archivo?: Express.Multer.File) {
-    return this.documentos.crear(solicitudId, datos, archivo);
+  crear(@Param('solicitudId', ParseIntPipe) solicitudId: number, @Body() datos: CrearSolicitudDocumentoDto, @Req() request: Request & { usuario: JwtPayload }, @UploadedFile() archivo?: Express.Multer.File) {
+    return this.documentos.crear(solicitudId, datos, archivo, request.usuario.sub);
   }
 
   @Get(':solicitudId/documentos/:id/contenido')
