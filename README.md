@@ -130,6 +130,10 @@ menos 21 MiB por petición.
 Los nuevos archivos se guardan en `DOCUMENTOS_DIR/solicitudes/<id-solicitud>/`;
 los archivos guardados anteriormente permanecen en su ubicación original y
 siguen siendo accesibles.
+Se registra el usuario autenticado que carga cada documento y las fechas de
+creación y actualización. Los documentos anteriores no tienen usuario
+registrado; su fecha de creación corresponde a `fecha` y su fecha de última
+actualización queda sin registrar hasta que se modifiquen.
 La migración crea `solicitudes_documentos` al iniciar la API.
 
 Las rutas de documentos están protegidas por los permisos de la página 11:

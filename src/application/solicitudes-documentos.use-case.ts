@@ -7,6 +7,7 @@ import { Repository } from 'typeorm';
 import { SolicitudDocumentoEntity } from '../infrastructure/db/entities/solicitud-documento.entity';
 import { SolicitudAsesoriaEntity } from '../infrastructure/db/entities/solicitud-asesoria.entity';
 import { TipoDocumentoEntity } from '../infrastructure/db/entities/tipo-documento.entity';
+import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
 import { CrearSolicitudDocumentoDto } from '../routes/dto/solicitud-documento.dto';
 
 const { fileTypeFromBuffer }: {
@@ -49,17 +50,21 @@ export class SolicitudesDocumentosUseCase {
     await this.exigirSolicitud(idSolicitud);
     return this.documentos.createQueryBuilder('documento')
       .innerJoin(TipoDocumentoEntity, 'tipo', 'tipo.id = documento.tipo_id')
-      .select(['documento.id', 'documento.fecha', 'documento.tipo_id', 'documento.id_solicitud', 'documento.descripcion',
+      .leftJoin(UsuarioEntity, 'usuario', 'usuario.id = documento.usuario_id')
+      .select(['documento.id', 'documento.fecha', 'documento.tipo_id', 'documento.id_solicitud', 'documento.usuario_id', 'documento.descripcion',
         'documento.ruta', 'documento.nombre_cargado', 'documento.nombre_generado', 'documento.activo'])
       .addSelect('tipo.descripcion', 'tipo_descripcion')
+      .addSelect('usuario.usuario', 'usuario_nombre')
       .where('documento.id_solicitud = :idSolicitud', { idSolicitud })
       .orderBy('documento.fecha', 'DESC')
       .addOrderBy('documento.id', 'DESC')
       .getRawAndEntities()
-      .then(({ entities, raw }) => entities.map((documento, index) => ({ ...documento, tipo: raw[index].tipo_descripcion as string })));
+      .then(({ entities, raw }) => entities.map((documento, index) => ({
+        ...documento, tipo: raw[index].tipo_descripcion as string, usuario: raw[index].usuario_nombre as string | null,
+      })));
   }
 
-  async crear(idSolicitud: number, datos: CrearSolicitudDocumentoDto, archivo: Express.Multer.File | undefined) {
+  async crear(idSolicitud: number, datos: CrearSolicitudDocumentoDto, archivo: Express.Multer.File | undefined, usuarioId: number) {
     await this.exigirSolicitud(idSolicitud);
     if (!(await this.tipos.existsBy({ id: datos.tipo_id, activo: true }))) throw new BadRequestException('El tipo de documento no existe o está inactivo.');
     const descripcion = datos.descripcion?.trim() ?? '';
@@ -81,7 +86,7 @@ export class SolicitudesDocumentosUseCase {
     await fs.writeFile(destino, archivo.buffer, { flag: 'wx', mode: 0o600 });
     try {
       return await this.documentos.save(this.documentos.create({
-        tipo_id: datos.tipo_id, id_solicitud: idSolicitud, descripcion, ruta,
+        tipo_id: datos.tipo_id, id_solicitud: idSolicitud, usuario_id: usuarioId, descripcion, ruta,
         nombre_cargado: nombre, nombre_generado: generado, activo: true,
       }));
     } catch (error) {
