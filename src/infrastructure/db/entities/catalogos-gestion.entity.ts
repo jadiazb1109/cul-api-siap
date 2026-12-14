@@ -31,3 +31,6 @@ export class ResultadoGestionEntity extends CatalogoGestionEntity {
 
 @Entity('m_estados_cita')
 export class EstadoCitaEntity extends CatalogoGestionEntity {}
+
+@Entity('m_estados_expediente')
+export class EstadoExpedienteEntity extends CatalogoGestionEntity {}

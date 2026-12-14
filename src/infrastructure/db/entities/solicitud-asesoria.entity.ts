@@ -26,6 +26,9 @@ export class SolicitudAsesoriaEntity {
   @Column({ type: 'integer', nullable: true })
   profesional_id: number | null;
 
+  @Column({ type: 'integer', nullable: true })
+  expediente_id: number | null;
+
   @Column({ type: 'integer' })
   tipo_solicitud_id: number;
 

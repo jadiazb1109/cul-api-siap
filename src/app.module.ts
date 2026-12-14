@@ -101,13 +101,22 @@ import { EstadosSolicitudUseCase } from './application/estados-solicitud.use-cas
 import { ESTADO_SOLICITUD_REPOSITORY } from './domain/estado-solicitud';
 import { EstadosSolicitudController } from './routes/estados-solicitud.controller';
 import { CatalogosGestionUseCase } from './application/catalogos-gestion.use-case';
-import { EstadosCitaController, ResultadosGestionController, TiposContactoController, TiposGestionController } from './routes/catalogos-gestion.controller';
+import { EstadosCitaController, EstadosExpedienteController, ResultadosGestionController, TiposContactoController, TiposGestionController } from './routes/catalogos-gestion.controller';
 import { SolicitudesCitasUseCase } from './application/solicitudes-citas.use-case';
 import { SolicitudesGestionesUseCase } from './application/solicitudes-gestiones.use-case';
 import { SolicitudesGestionesController } from './routes/solicitudes-gestiones.controller';
 import { ProfesionalActualUseCase } from './application/profesional-actual.use-case';
 import { ProfesionalActualController } from './routes/profesional-actual.controller';
 import { AgendaController } from './routes/agenda.controller';
+import { EstadosCivilController, GenerosController } from './routes/catalogos-persona.controller';
+import { ExpedientesController } from './routes/expedientes.controller';
+import { ExpedientesUseCase } from './application/expedientes.use-case';
+import { DocumentosArchivoService } from './infrastructure/storage/documentos-archivo.service';
+import { ExpedientesDocumentosUseCase } from './application/expedientes-documentos.use-case';
+import { ExpedientesDocumentosController } from './routes/expedientes-documentos.controller';
+import { ExpedientesCitasUseCase } from './application/expedientes-citas.use-case';
+import { ExpedientesGestionesUseCase } from './application/expedientes-gestiones.use-case';
+import { ExpedientesGestionesController } from './routes/expedientes-gestiones.controller';
 
 @Module({
   imports: [
@@ -118,7 +127,7 @@ import { AgendaController } from './routes/agenda.controller';
     TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, EstadoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ExpedientesController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -134,6 +143,11 @@ import { AgendaController } from './routes/agenda.controller';
     MotivosSolicitudUseCase,
     EstadosSolicitudUseCase,
     CatalogosGestionUseCase,
+    ExpedientesUseCase,
+    DocumentosArchivoService,
+    ExpedientesDocumentosUseCase,
+    ExpedientesCitasUseCase,
+    ExpedientesGestionesUseCase,
     SolicitudesAsesoriaUseCase,
     SolicitudesDocumentosUseCase,
     SolicitudesGestionesUseCase,

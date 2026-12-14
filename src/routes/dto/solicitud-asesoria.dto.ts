@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
-import { Equals, IsBoolean, IsEmail, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { Equals, IsBoolean, IsDefined, IsEmail, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { GuardarExpedienteDto } from './expediente.dto';
 
 const limpiar = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
 
@@ -103,4 +104,24 @@ export class ActualizarSolicitudAsesoriaDto {
 export class SolicitudAsesoriaIdDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
   id: number;
+}
+
+export class BuscarExpedienteSolicitudDto {
+  @Transform(limpiar) @IsString() @MinLength(1) @MaxLength(40)
+  numero_identificacion: string;
+}
+
+class ExpedienteAnteriorDto {
+  @ValidateIf((_object, value: unknown) => value !== null) @IsInt() @Min(1) @Max(2147483647)
+  expediente_anterior_id: number | null;
+}
+
+export class AsignarExpedienteSolicitudDto extends ExpedienteAnteriorDto {
+  @IsInt() @Min(1) @Max(2147483647)
+  expediente_id: number;
+}
+
+export class CrearExpedienteSolicitudDto extends ExpedienteAnteriorDto {
+  @IsDefined() @ValidateNested() @Type(() => GuardarExpedienteDto)
+  expediente: GuardarExpedienteDto;
 }

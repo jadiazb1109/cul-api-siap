@@ -9,7 +9,7 @@ import { ActualizarCitaDto, DatosCitaDto, DisponibilidadCitaDto, GestionarCitaDt
 import { CatalogosGestionUseCase } from './catalogos-gestion.use-case';
 
 type CruceCita = { fecha_inicio: string; fecha_fin: string };
-type CruceProfesional = CruceCita & { solicitud_id: number; estado: string };
+type CruceProfesional = CruceCita & { solicitud_id: number | null; expediente_id: number | null; origen: 'solicitud' | 'expediente'; estado: string };
 
 @Injectable()
 export class SolicitudesCitasUseCase {
@@ -100,23 +100,36 @@ export class SolicitudesCitasUseCase {
     return { prioridades, estados, profesionales: profesionales.map(item => ({ id: item.id, descripcion: `${item.cargo} - ${item.nombre}` })) };
   }
 
-  async disponibilidad(datos: DisponibilidadCitaDto): Promise<{ disponible: boolean; cruces: CruceProfesional[] }> {
+  async disponibilidad(datos: DisponibilidadCitaDto, origen: 'solicitud' | 'expediente' = 'solicitud'): Promise<{ disponible: boolean; cruces: CruceProfesional[] }> {
     this.validarHorario(datos.fecha_inicio, datos.fecha_fin);
     if (!await this.dataSource.getRepository(ProfesionalEntity).existsBy({ id: datos.profesional_id, activo: true })) {
       throw new BadRequestException('El profesional no existe o está inactivo.');
     }
     const cruces: CruceProfesional[] = await this.dataSource.query(`
-      SELECT gestion.solicitud_id, estado.descripcion AS estado,
-        to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
-        to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin
-      FROM solicitudes_citas cita
-      JOIN solicitudes_gestiones gestion ON gestion.id = cita.gestion_id
-      JOIN m_estados_cita estado ON estado.id = cita.estado_id
-      WHERE cita.activo = TRUE AND cita.profesional_id = $1
-        AND cita.fecha_inicio < $3::timestamp AND cita.fecha_fin > $2::timestamp
-      ORDER BY cita.fecha_inicio, cita.id
+      SELECT * FROM (
+        SELECT gestion.solicitud_id, NULL::integer AS expediente_id, 'solicitud' AS origen, estado.descripcion AS estado,
+          to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
+          to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin
+        FROM solicitudes_citas cita
+        JOIN solicitudes_gestiones gestion ON gestion.id = cita.gestion_id
+        JOIN m_estados_cita estado ON estado.id = cita.estado_id
+        WHERE cita.activo = TRUE AND cita.profesional_id = $1
+          AND cita.fecha_inicio < $3::timestamp AND cita.fecha_fin > $2::timestamp
+        UNION ALL
+        SELECT NULL::integer AS solicitud_id, cita.expediente_id, 'expediente' AS origen, estado.descripcion AS estado,
+          to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
+          to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin
+        FROM expedientes_citas cita JOIN m_estados_cita estado ON estado.id = cita.estado_id
+        WHERE cita.activo = TRUE AND cita.profesional_id = $1
+          AND cita.fecha_inicio < $3::timestamp AND cita.fecha_fin > $2::timestamp
+      ) cruces ORDER BY fecha_inicio, origen, solicitud_id, expediente_id
     `, [datos.profesional_id, datos.fecha_inicio, datos.fecha_fin]);
-    return { disponible: cruces.length === 0, cruces };
+    return {
+      disponible: cruces.length === 0,
+      cruces: cruces.map(cruce => cruce.origen === origen ? cruce : {
+        ...cruce, solicitud_id: null, expediente_id: null, estado: 'Ocupado',
+      }),
+    };
   }
 
   private async buscarCruces(manager: EntityManager, solicitudId: number, datos: HorarioCitaDto, citaId: number | null = null): Promise<CruceCita[]> {
