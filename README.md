@@ -113,7 +113,51 @@ usuario autenticado, dentro de la misma transacción que la solicitud. Si se
 quita el estado, el historial registra un `estado_id` nulo. No se crean
 registros históricos para cambios anteriores a esta funcionalidad.
 `GET /api/admin/solicitudes-asesoria/:id/estados` devuelve el historial en
-orden cronológico y requiere el permiso de modificación de solicitudes.
+orden cronológico y requiere el permiso de consulta o modificación de solicitudes.
+
+Las gestiones de una solicitud se consultan y crean en
+`/api/admin/solicitudes-asesoria/:solicitudId/gestiones`, usando los permisos
+`solicitudes_gestiones:ver` y `solicitudes_gestiones:adicionar`. El listado
+incluye el usuario que registró cada cita vinculada. Las opciones
+activas para adicionar se obtienen en
+`/api/admin/solicitudes-asesoria/gestiones/opciones`. `fecha` y `created_at`
+son asignadas automáticamente por la base de datos al guardar. Las fechas
+anteriores se conservan: `fecha_gestion` pasa a ser `fecha` y la anterior
+`fecha` pasa a ser `created_at`.
+Cada gestión nueva guarda el período actual activo en `periodo_id`; si no
+existe, no se permite guardarla. Las gestiones anteriores conservan el período
+sin registrar. El período actual se consulta mediante
+`/api/admin/solicitudes-asesoria/gestiones/periodo-actual` con permiso de ver
+gestiones; la respuesta de creación incluye el período asignado.
+El usuario procede del token. Si `agendo_cita` es verdadero, el cuerpo debe
+incluir `cita` con prioridad, fechas de inicio y fin, profesional, estado y
+observaciones. La cita y la gestión se crean juntas, con el período actual.
+`GET /api/admin/solicitudes-asesoria/gestiones/citas/opciones` y
+`GET /api/admin/solicitudes-asesoria/gestiones/citas/disponibilidad` requieren
+permiso para adicionar gestiones. La disponibilidad recibe `profesional_id`,
+`fecha_inicio` y `fecha_fin` e informa cruces sin impedirlos.
+Las fechas de cita usan hora local sin zona, `YYYY-MM-DDTHH:mm:ss`.
+`GET /api/admin/solicitudes-asesoria/citas/:id` y `GET .../citas/:id/estados`
+requieren permiso para ver gestiones. `PUT .../citas/:id` requiere
+`solicitudes_asesoria:modificar` y recibe los mismos datos de cita más
+`reprogramada`; el horario solo cambia cuando esta es verdadera. La creación y
+cada cambio de estado u horario se registran en `solicitudes_citas_estados`.
+`DELETE /api/admin/solicitudes-asesoria/:solicitudId/gestiones/:gestionId`
+desactiva la gestión y su cita activa, y requiere `solicitudes_gestiones:eliminar`.
+Las gestiones anteriores sin cita vinculada se conservan sin cambios.
+La migración no asigna permisos a roles.
+
+El catálogo de estados de cita usa `admin/estados-cita`, la página 22 y los
+permisos `estados_citas:ver`, `consultar`, `adicionar`, `modificar` y
+`exportar`. Los permisos existentes y sus asignaciones se conservan.
+
+Los catálogos de gestiones usan las rutas `admin/tipos-gestion`,
+`admin/tipos-contacto` y `admin/resultados-gestion`, y las páginas 19, 20 y 21.
+Permiten listar todos o solo los activos, consultar por ID, crear y modificar.
+Resultados de gestión incluye `gestion`, booleano con valor predeterminado
+verdadero. Los campos booleanos omitidos al modificar conservan su valor.
+La migración registra páginas y permisos faltantes sin asignarlos a roles y
+falla si los identificadores o rutas corresponden a otras páginas.
 
 La migración crea `solicitudes_asesoria` con relaciones a los catálogos.
 `POST /api/general/solicitudes-asesoria` recibe el formulario público, valida
@@ -124,6 +168,13 @@ La solicitud se registra antes del envío; la respuesta contiene `id` y
 `correo_enviado`, que indica si el servidor SMTP aceptó el mensaje. Si falla,
 la solicitud permanece registrada, se informa al usuario y el fallo se registra
 sin datos personales. No se realiza un reintento automático.
+Las consultas de solicitudes incluyen `poblacion_categoria`, con el valor
+`PROGRAMA` o `DEPARTAMENTO` de la población asociada.
+La modificación admite `poblacion_id` y el correspondiente `programa_id` o
+`departamento_id`; las nuevas selecciones deben estar activas. Los campos son
+opcionales para mantener la compatibilidad con los clientes existentes.
+Cuando se envían estos campos, el programa o departamento correspondiente es
+obligatorio, incluso si la asignación no cambió.
 Las rutas autenticadas `GET /api/admin/solicitudes-asesoria`,
 `GET /api/admin/solicitudes-asesoria-opciones`,
 `GET /api/admin/solicitudes-asesoria/:id` y

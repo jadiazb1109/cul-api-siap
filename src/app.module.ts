@@ -100,6 +100,11 @@ import { EstadoSolicitudRepository } from './infrastructure/repository/estado-so
 import { EstadosSolicitudUseCase } from './application/estados-solicitud.use-case';
 import { ESTADO_SOLICITUD_REPOSITORY } from './domain/estado-solicitud';
 import { EstadosSolicitudController } from './routes/estados-solicitud.controller';
+import { CatalogosGestionUseCase } from './application/catalogos-gestion.use-case';
+import { EstadosCitaController, ResultadosGestionController, TiposContactoController, TiposGestionController } from './routes/catalogos-gestion.controller';
+import { SolicitudesCitasUseCase } from './application/solicitudes-citas.use-case';
+import { SolicitudesGestionesUseCase } from './application/solicitudes-gestiones.use-case';
+import { SolicitudesGestionesController } from './routes/solicitudes-gestiones.controller';
 
 @Module({
   imports: [
@@ -110,7 +115,7 @@ import { EstadosSolicitudController } from './routes/estados-solicitud.controlle
     TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, EstadoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, SolicitudesDocumentosController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -124,8 +129,11 @@ import { EstadosSolicitudController } from './routes/estados-solicitud.controlle
     TiposDocumentoUseCase,
     MotivosSolicitudUseCase,
     EstadosSolicitudUseCase,
+    CatalogosGestionUseCase,
     SolicitudesAsesoriaUseCase,
     SolicitudesDocumentosUseCase,
+    SolicitudesGestionesUseCase,
+    SolicitudesCitasUseCase,
     TiposIdentificacionUseCase,
     RolesUseCase,
     UsuariosRolesUseCase,

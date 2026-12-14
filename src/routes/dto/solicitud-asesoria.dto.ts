@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { Equals, IsBoolean, IsEmail, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { Equals, IsBoolean, IsEmail, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
 
 const limpiar = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
 
@@ -74,6 +74,15 @@ export class ActualizarSolicitudAsesoriaDto {
 
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   profesional_id?: number | null;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined) @IsInt() @Min(1) @Max(2147483647)
+  poblacion_id?: number;
+
+  @IsOptional() @IsInt() @Min(1) @Max(2147483647)
+  programa_id?: number | null;
+
+  @IsOptional() @IsInt() @Min(1) @Max(2147483647)
+  departamento_id?: number | null;
 
   @Transform(limpiar) @IsString() @MinLength(1) @MaxLength(180)
   nombre_completo: string;
