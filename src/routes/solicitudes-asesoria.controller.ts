@@ -37,7 +37,10 @@ export class SolicitudesAsesoriaController {
   }
 
   @Get('solicitudes-asesoria/:id/estados')
-  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_asesoria:modificar' })
+  @RequierePermiso(
+    { pagina_id: 11, codigo: 'solicitudes_asesoria:modificar' },
+    { pagina_id: 11, codigo: 'solicitudes_asesoria:consultar' },
+  )
   @ApiHistorialEstadosSolicitud()
   historialEstados(@Param() params: SolicitudAsesoriaIdDto) {
     return this.useCase.historialEstados(params.id);

@@ -47,6 +47,9 @@ const actualizarSchema = {
     motivo_descripcion: { ...cadena(500), nullable: true },
     estado_id: { ...id, nullable: true },
     profesional_id: { ...id, nullable: true },
+    poblacion_id: id,
+    programa_id: { ...id, nullable: true },
+    departamento_id: { ...id, nullable: true },
     nombre_completo: cadena(180),
     ...opcionalesPersonales,
   },
@@ -75,7 +78,7 @@ export const ApiListarSolicitudesAsesoria = () => applyDecorators(
 
 export const ApiOpcionesSolicitudesAsesoria = () => applyDecorators(
   ApiOperation({ summary: 'Listar opciones para administrar solicitudes' }),
-  ApiOkResponse({ description: 'Períodos con indicador is_actual, prioridades, motivos, estados, profesionales con cargo y tipos de identificación; incluye registros inactivos para mostrar relaciones históricas' }),
+  ApiOkResponse({ description: 'Períodos, prioridades, motivos, estados, profesionales, tipos de identificación, poblaciones, programas y departamentos; incluye inactivos para mostrar relaciones históricas' }),
 );
 
 export const ApiBuscarSolicitudAsesoria = () => applyDecorators(

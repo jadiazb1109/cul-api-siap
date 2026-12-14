@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { DatosInvalidosError, RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
+import { CategoriaPoblacion } from '../domain/poblacion';
 import { CargoEntity } from '../infrastructure/db/entities/cargo.entity';
 import { DepartamentoEntity } from '../infrastructure/db/entities/departamento.entity';
 import { EstadoSolicitudEntity } from '../infrastructure/db/entities/estado-solicitud.entity';
@@ -30,6 +31,7 @@ export interface SolicitudAsesoriaVista extends Omit<SolicitudAsesoriaEntity, 'f
   tipo_solicitud: string;
   tipo_remision: string | null;
   poblacion: string;
+  poblacion_categoria: CategoriaPoblacion;
   programa: string | null;
   departamento: string | null;
   tipo_identificacion: string | null;
@@ -188,6 +190,24 @@ export class SolicitudesAsesoriaUseCase {
       if (datos.tipo_identificacion_id && !await manager.findOneBy(TipoIdentificacionEntity, { id: datos.tipo_identificacion_id })) {
         throw new DatosInvalidosError('El tipo de identificación seleccionado no existe');
       }
+      const poblacionId = datos.poblacion_id ?? solicitud.poblacion_id;
+      const programaId = datos.programa_id === undefined ? solicitud.programa_id : datos.programa_id;
+      const departamentoId = datos.departamento_id === undefined ? solicitud.departamento_id : datos.departamento_id;
+      if (datos.poblacion_id !== undefined || datos.programa_id !== undefined || datos.departamento_id !== undefined) {
+        const poblacion = await manager.findOneBy(PoblacionEntity, { id: poblacionId });
+        if (!poblacion || (poblacionId !== solicitud.poblacion_id && !poblacion.activo)) {
+          throw new DatosInvalidosError('La población seleccionada no existe o está inactiva');
+        }
+        if (poblacion.categoria === 'PROGRAMA') {
+          if (!programaId || departamentoId) throw new DatosInvalidosError('Seleccione un programa para la población');
+          if (programaId !== solicitud.programa_id) await this.exigirActivo(manager, ProgramaEntity, programaId, 'El programa');
+        } else if (poblacion.categoria === 'DEPARTAMENTO') {
+          if (!departamentoId || programaId) throw new DatosInvalidosError('Seleccione un departamento para la población');
+          if (departamentoId !== solicitud.departamento_id) await this.exigirActivo(manager, DepartamentoEntity, departamentoId, 'El departamento');
+        } else {
+          throw new DatosInvalidosError('La población tiene una categoría no válida');
+        }
+      }
       const tipo = await manager.findOneByOrFail(TipoSolicitudEntity, { id: solicitud.tipo_solicitud_id });
       this.validarDatosPersonales(normalizar(tipo.descripcion) === 'VOLUNTARIA', datos);
       const estadoId = datos.estado_id === undefined ? solicitud.estado_id : datos.estado_id;
@@ -199,6 +219,9 @@ export class SolicitudesAsesoriaUseCase {
         motivo_descripcion: datos.motivo_descripcion === undefined ? solicitud.motivo_descripcion : datos.motivo_descripcion,
         estado_id: estadoId,
         profesional_id: datos.profesional_id ?? null,
+        poblacion_id: poblacionId,
+        programa_id: programaId,
+        departamento_id: departamentoId,
         tipo_identificacion_id: datos.tipo_identificacion_id ?? null,
         numero_identificacion: datos.numero_identificacion ?? null,
         correo: datos.correo ?? null,
@@ -213,7 +236,7 @@ export class SolicitudesAsesoriaUseCase {
 
   async opciones() {
     const manager = this.solicitudes.manager;
-    const [periodos, prioridades, motivos, estados, tiposIdentificacion, profesionales] = await Promise.all([
+    const [periodos, prioridades, motivos, estados, tiposIdentificacion, profesionales, poblaciones, programas, departamentos] = await Promise.all([
       manager.find(PeriodoEntity, { select: { id: true, descripcion: true, activo: true, is_actual: true }, order: { id: 'DESC' } }),
       manager.find(PrioridadEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.find(MotivoSolicitudEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
@@ -229,8 +252,11 @@ export class SolicitudesAsesoriaUseCase {
         .orderBy('usuario.nombre', 'ASC')
         .addOrderBy('profesional.id', 'ASC')
         .getRawMany<{ id: number; descripcion: string; cargo: string; activo: boolean }>(),
+      manager.find(PoblacionEntity, { select: { id: true, descripcion: true, categoria: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+      manager.find(ProgramaEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+      manager.find(DepartamentoEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
     ]);
-    return { periodos, prioridades, motivos, estados, tipos_identificacion: tiposIdentificacion, profesionales };
+    return { periodos, prioridades, motivos, estados, tipos_identificacion: tiposIdentificacion, profesionales, poblaciones, programas, departamentos };
   }
 
   private async consultar(id?: number): Promise<SolicitudAsesoriaVista[]> {
@@ -256,6 +282,7 @@ export class SolicitudesAsesoriaUseCase {
       .addSelect('tipo.descripcion', 'tipo_nombre')
       .addSelect('remision.descripcion', 'remision_nombre')
       .addSelect('poblacion.descripcion', 'poblacion_nombre')
+      .addSelect('poblacion.categoria', 'poblacion_categoria')
       .addSelect('programa.descripcion', 'programa_nombre')
       .addSelect('departamento.descripcion', 'departamento_nombre')
       .addSelect('identificacion.descripcion', 'identificacion_nombre')
@@ -272,6 +299,7 @@ export class SolicitudesAsesoriaUseCase {
       tipo_nombre: string;
       remision_nombre: string | null;
       poblacion_nombre: string;
+      poblacion_categoria: CategoriaPoblacion;
       programa_nombre: string | null;
       departamento_nombre: string | null;
       identificacion_nombre: string | null;
@@ -287,6 +315,7 @@ export class SolicitudesAsesoriaUseCase {
       tipo_solicitud: raw[index].tipo_nombre,
       tipo_remision: raw[index].remision_nombre,
       poblacion: raw[index].poblacion_nombre,
+      poblacion_categoria: raw[index].poblacion_categoria,
       programa: raw[index].programa_nombre,
       departamento: raw[index].departamento_nombre,
       tipo_identificacion: raw[index].identificacion_nombre,
