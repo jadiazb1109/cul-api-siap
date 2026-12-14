@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { DatosInvalidosError, RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
@@ -20,6 +20,8 @@ import { TipoSolicitudEntity } from '../infrastructure/db/entities/tipo-solicitu
 import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
 import { CorreoService } from '../infrastructure/mail/correo.service';
 import { ActualizarSolicitudAsesoriaDto, CrearSolicitudAsesoriaDto } from '../routes/dto/solicitud-asesoria.dto';
+import { GuardarExpedienteDto } from '../routes/dto/expediente.dto';
+import { ExpedientesUseCase } from './expedientes.use-case';
 
 export interface SolicitudAsesoriaVista extends Omit<SolicitudAsesoriaEntity, 'fecha'> {
   fecha: string;
@@ -55,6 +57,7 @@ export class SolicitudesAsesoriaUseCase {
   constructor(
     @InjectRepository(SolicitudAsesoriaEntity) private readonly solicitudes: Repository<SolicitudAsesoriaEntity>,
     private readonly correo: CorreoService,
+    private readonly expedientes: ExpedientesUseCase,
   ) {}
 
   async crear(datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean }> {
@@ -146,10 +149,70 @@ export class SolicitudesAsesoriaUseCase {
     return this.consultar(undefined, usuarioId);
   }
 
+  async listarPorExpediente(expedienteId: number): Promise<SolicitudAsesoriaVista[]> {
+    const registros: { existe: boolean }[] = await this.solicitudes.manager.query(
+      'SELECT EXISTS (SELECT 1 FROM expedientes WHERE id = $1) AS existe', [expedienteId],
+    );
+    if (!registros[0].existe) throw new RecursoNoEncontradoError('El expediente no existe');
+    return this.consultar(undefined, undefined, expedienteId);
+  }
+
   async buscar(id: number): Promise<SolicitudAsesoriaVista> {
     const [solicitud] = await this.consultar(id);
     if (!solicitud) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
     return solicitud;
+  }
+
+  async buscarExpedientes(id: number, numero: string) {
+    if (!await this.solicitudes.existsBy({ id })) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
+    return this.solicitudes.manager.query(`
+      SELECT e.id, e.numero_identificacion, e.nombre_completo, tipo.abreviatura AS tipo_identificacion
+      FROM expedientes e JOIN m_tipos_identificacion tipo ON tipo.id = e.tipo_identificacion_id
+      WHERE position(upper($1) in upper(e.numero_identificacion)) > 0
+      ORDER BY e.numero_identificacion, tipo.descripcion, e.id LIMIT 50
+    `, [numero]);
+  }
+
+  async expedienteAsignado(id: number) {
+    const registros: { id: number | null; numero_identificacion: string | null; nombre_completo: string | null; tipo_identificacion: string | null }[] =
+      await this.solicitudes.manager.query(`
+        SELECT e.id, e.numero_identificacion, e.nombre_completo, tipo.abreviatura AS tipo_identificacion
+        FROM solicitudes_asesoria solicitud
+        LEFT JOIN expedientes e ON e.id = solicitud.expediente_id
+        LEFT JOIN m_tipos_identificacion tipo ON tipo.id = e.tipo_identificacion_id
+        WHERE solicitud.id = $1
+      `, [id]);
+    if (!registros.length) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
+    return { expediente: registros[0].id === null ? null : registros[0] };
+  }
+
+  private async bloquearSolicitud(manager: EntityManager, id: number, anterior: number | null) {
+    const solicitud = await manager.findOne(SolicitudAsesoriaEntity, {
+      where: { id }, lock: { mode: 'pessimistic_write' },
+    });
+    if (!solicitud) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
+    if (solicitud.expediente_id !== anterior) {
+      throw new ConflictException('El expediente asignado cambió. Actualice la solicitud antes de continuar.');
+    }
+    return solicitud;
+  }
+
+  async asignarExpediente(id: number, expedienteId: number, anterior: number | null): Promise<void> {
+    await this.solicitudes.manager.transaction(async manager => {
+      await this.bloquearSolicitud(manager, id, anterior);
+      const registros: { id: number }[] = await manager.query('SELECT id FROM expedientes WHERE id = $1 FOR KEY SHARE', [expedienteId]);
+      if (!registros.length) throw new RecursoNoEncontradoError('El expediente no existe');
+      await manager.update(SolicitudAsesoriaEntity, id, { expediente_id: expedienteId });
+    });
+  }
+
+  async crearYAsignarExpediente(id: number, anterior: number | null, datos: GuardarExpedienteDto, usuarioId: number) {
+    return this.solicitudes.manager.transaction(async manager => {
+      await this.bloquearSolicitud(manager, id, anterior);
+      const expediente = await this.expedientes.crearEnTransaccion(manager, datos, usuarioId);
+      await manager.update(SolicitudAsesoriaEntity, id, { expediente_id: expediente.id });
+      return expediente;
+    });
   }
 
   async historialEstados(id: number): Promise<HistorialEstadoSolicitud[]> {
@@ -263,7 +326,7 @@ export class SolicitudesAsesoriaUseCase {
     return { periodos: periodos.map(({ es_actual, ...periodo }) => ({ ...periodo, is_actual: es_actual })), prioridades, motivos, estados, tipos_identificacion: tiposIdentificacion, profesionales, poblaciones, programas, departamentos };
   }
 
-  private async consultar(id?: number, usuarioProfesionalId?: number): Promise<SolicitudAsesoriaVista[]> {
+  private async consultar(id?: number, usuarioProfesionalId?: number, expedienteId?: number): Promise<SolicitudAsesoriaVista[]> {
     const query = this.solicitudes.createQueryBuilder('solicitud')
       .innerJoin(PeriodoEntity, 'periodo', 'periodo.id = solicitud.periodo_id')
       .innerJoin(TipoSolicitudEntity, 'tipo', 'tipo.id = solicitud.tipo_solicitud_id')
@@ -293,6 +356,7 @@ export class SolicitudesAsesoriaUseCase {
       .orderBy('solicitud.fecha', 'DESC')
       .addOrderBy('solicitud.id', 'DESC');
     if (id !== undefined) query.where('solicitud.id = :id', { id });
+    if (expedienteId !== undefined) query.andWhere('solicitud.expediente_id = :expedienteId', { expedienteId });
     if (usuarioProfesionalId !== undefined) {
       query.andWhere('profesional.usuario_id = :usuarioProfesionalId', { usuarioProfesionalId })
         .andWhere('profesional.activo = :profesionalActivo', { profesionalActivo: true })

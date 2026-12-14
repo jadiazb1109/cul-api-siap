@@ -48,9 +48,8 @@ sin guardar sus cuerpos de respuesta para evitar duplicar los registros.
 `GET /api/admin/usuarios/me/permisos` devuelve los permisos activos sin duplicados de
 los roles activos del usuario autenticado y las páginas que tienen permisos
 configurados. Las operaciones administrativas comprueban su permiso en cada
-solicitud; si una página no tiene ningún permiso configurado, permanece abierta
-para los usuarios autenticados, excepto Profesionales, que permanece restringida
-hasta configurar sus permisos. Las páginas con permisos configurados requieren
+solicitud; algunas páginas permanecen restringidas hasta configurar sus permisos,
+incluidas Profesionales y Expedientes. Las páginas con permisos configurados requieren
 `:ver` y el código de la acción, incluso si ese código aún no se ha creado o está inactivo.
 La aplicación aplica los cambios de permisos a su interfaz al recargar la página.
 La exportación se realiza en el navegador: ocultar el botón no impide copiar los
@@ -69,8 +68,10 @@ solicitudes y citas activas; si no hay profesional activo devuelve HTTP 403.
 `GET /api/admin/profesional/citas/:id/estados` devuelve el historial de una
 cita activa asignada al profesional activo de la sesión.
 La agenda general usa `GET /api/admin/agenda/opciones` y
-`GET /api/admin/agenda/citas?periodo_id=...&profesional_id=...`, protegidos por
-`solicitudes_citas:ver`. El historial de citas activas se consulta en
+`GET /api/admin/agenda/citas?periodo_id=...&profesional_id=...`. Requiere
+`solicitudes_citas:ver` o `expedientes_citas:ver` y solo incluye los orígenes
+autorizados. Cada cita incluye `origen` y una `clave` que distingue citas de
+distintas tablas. El historial de citas de solicitudes activas se consulta en
 `GET /api/admin/agenda/citas/:id/estados`; la gestión mediante `GET` y `POST`
 en `/api/admin/agenda/citas/:id/gestion` requiere además
 `solicitudes_citas:gestion`. Estos permisos permiten consultar y gestionar citas
@@ -92,6 +93,38 @@ permisos `cargos:ver`, `cargos:adicionar`, `cargos:modificar`,
 `cargos:consultar` y `cargos:exportar`. La API permite listar, consultar,
 crear y modificar cargos; la baja se realiza mediante `activo`. La migración
 crea `m_cargos` al iniciar la API.
+
+Estados civiles y géneros usan las páginas 24 y 25, con rutas
+`admin/estados-civil` y `admin/generos`. Sus permisos usan los prefijos
+`estados_civil` y `generos`, con las acciones `ver`, `adicionar`, `modificar`,
+`consultar` y `exportar`. Los diez permisos se asignan al rol 1 mediante el
+inventario. Las API permiten listar, consultar, crear y modificar; la baja es
+mediante `activo`. La migración crea las tablas vacías `m_estados_civil` y
+`m_generos`, con fechas automáticas de creación y actualización.
+
+Estados de expediente usa la página 26 y la ruta `admin/estados-expediente`,
+con los permisos `estados_expediente:ver`, `:adicionar`, `:modificar`,
+`:consultar` y `:exportar`, asignados al rol 1 mediante el inventario.
+La API permite listar, consultar, crear y modificar; la baja es mediante
+`activo`. La migración crea la tabla vacía `m_estados_expediente`.
+
+Expedientes usa la página 12 y el prefijo `expedientes`, con permisos
+`ver`, `adicionar`, `modificar`, `consultar` y `exportar`. Las acciones de
+citas, documentos y gestiones usan respectivamente los prefijos
+`expedientes_citas`, `expedientes_documentos` y `expedientes_gestiones`.
+El inventario asigna los permisos al rol 1. La migración crea las tablas de
+expedientes, estados, citas, historial de citas, documentos y gestiones sin
+datos iniciales. Antes de registrar expedientes debe existir al menos un
+estado de expediente activo, además de los demás catálogos obligatorios.
+Cada tipo y número de identificación identifica un único expediente; el usuario
+y la fecha se registran automáticamente. Los cambios de estado quedan en el
+historial. Las citas de expedientes aparecen también en la agenda del
+profesional asignado; sus acciones requieren los permisos correspondientes.
+Los cuerpos y errores de las rutas de expedientes y citas de agenda no se
+almacenan en la auditoría.
+La consulta del expediente organiza los datos, documentos, gestiones, citas
+y solicitudes relacionadas en pestañas. Cada pestaña relacionada requiere su
+permiso de visualización; las solicitudes corresponden a su `expediente_id`.
 
 Tipos de documentos usa la página 16 y ruta `admin/tipos-documento`, con los
 permisos `tipos_documentos:ver`, `tipos_documentos:adicionar`,
@@ -156,8 +189,10 @@ observaciones. La cita y la gestión se crean juntas, con el período actual.
 `GET /api/admin/solicitudes-asesoria/gestiones/citas/opciones` y
 `GET /api/admin/solicitudes-asesoria/gestiones/citas/disponibilidad` requieren
 permiso para adicionar gestiones. La disponibilidad recibe `profesional_id`,
-`fecha_inicio` y `fecha_fin` e informa cruces sin impedirlos, incluyendo
-solicitud, estado y horario de cada cita que se cruza.
+`fecha_inicio` y `fecha_fin` e informa cruces sin impedirlos. Incluye solicitud,
+estado y horario para citas de solicitudes; para citas de expedientes solo
+expone el horario y el estado genérico «Ocupado». En el endpoint equivalente
+de expedientes ocurre lo contrario.
 `GET /api/admin/solicitudes-asesoria/:solicitudId/gestiones/citas/disponibilidad`
 recibe `fecha_inicio` y `fecha_fin` y devuelve los horarios de las citas activas
 que se cruzan en `cruces`; requiere permiso para adicionar gestiones. Al crear o actualizar
@@ -198,6 +233,15 @@ La migración registra páginas y permisos faltantes sin asignarlos a roles y
 falla si los identificadores o rutas corresponden a otras páginas.
 
 La migración crea `solicitudes_asesoria` con relaciones a los catálogos.
+El campo opcional `expediente_id` referencia `expedientes.id`; las solicitudes
+existentes permanecen sin expediente asignado. El permiso
+`solicitudes_asesoria:asignar_expediente` permite buscar por número de
+identificación y asignar un expediente desde Solicitudes. Para crear y asignar
+uno nuevo también se requieren `expedientes:ver` y `expedientes:adicionar`;
+ambas operaciones se realizan en una transacción. Para evitar reemplazos
+accidentales, la API exige el `expediente_anterior_id` conocido por el usuario
+y rechaza la operación si la asignación cambió. El modal consulta el expediente
+asignado al abrirse y muestra la abreviatura del tipo de identificación.
 `POST /api/general/solicitudes-asesoria` recibe el formulario público, valida
 sus campos condicionales y asigna automáticamente el período actual activo.
 La confirmación se envía al correo de quien remite en las remisiones y al correo

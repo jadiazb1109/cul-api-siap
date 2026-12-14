@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger
 import { CatalogosGestionUseCase } from '../application/catalogos-gestion.use-case';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
-import { CatalogoGestionEntity, EstadoCitaEntity, ResultadoGestionEntity, TipoContactoEntity, TipoGestionEntity } from '../infrastructure/db/entities/catalogos-gestion.entity';
+import { CatalogoGestionEntity, EstadoCitaEntity, EstadoExpedienteEntity, ResultadoGestionEntity, TipoContactoEntity, TipoGestionEntity } from '../infrastructure/db/entities/catalogos-gestion.entity';
 import { ApiCatalogoGestion } from '../swagger/catalogos-gestion.swagger';
 import { CatalogoGestionDto, CatalogoGestionIdDto, ResultadoGestionDto } from './dto/catalogos-gestion.dto';
 
@@ -157,5 +157,41 @@ export class EstadosCitaController {
   @ApiCatalogoGestion('actualizar', 'un estado de cita')
   async actualizar(@Param() params: CatalogoGestionIdDto, @Body() dto: CatalogoGestionDto) {
     return respuesta(await this.useCase.actualizar(EstadoCitaEntity, params.id, dto));
+  }
+}
+
+@Controller('admin')
+@ApiTags('Estados de expediente')
+@ApiBearerAuth('bearer')
+@ApiUnauthorizedResponse({ description: 'Token no proporcionado, inválido o expirado' })
+@UseGuards(JwtAuthGuard, PermisosGuard)
+export class EstadosExpedienteController {
+  constructor(private readonly useCase: CatalogosGestionUseCase) {}
+
+  @Get('estados-expediente')
+  @RequierePermiso({ pagina_id: 26, codigo: 'estados_expediente:ver', requiere_configuracion: true })
+  @ApiCatalogoGestion('listar', 'estados de expediente')
+  async listar() { return (await this.useCase.listar(EstadoExpedienteEntity)).map(respuesta); }
+
+  @Get('estados-expediente-activos')
+  @RequierePermiso({ pagina_id: 26, codigo: 'estados_expediente:ver', requiere_configuracion: true })
+  @ApiCatalogoGestion('activos', 'estados de expediente')
+  async activos() { return (await this.useCase.listar(EstadoExpedienteEntity, true)).map(respuesta); }
+
+  @Get('estados-expediente/:id')
+  @RequierePermiso({ pagina_id: 26, codigo: 'estados_expediente:consultar', requiere_configuracion: true })
+  @ApiCatalogoGestion('buscar', 'un estado de expediente')
+  async buscar(@Param() params: CatalogoGestionIdDto) { return respuesta(await this.useCase.buscar(EstadoExpedienteEntity, params.id)); }
+
+  @Post('estados-expediente')
+  @RequierePermiso({ pagina_id: 26, codigo: 'estados_expediente:adicionar', requiere_configuracion: true })
+  @ApiCatalogoGestion('crear', 'un estado de expediente')
+  async crear(@Body() dto: CatalogoGestionDto) { return respuesta(await this.useCase.crear(EstadoExpedienteEntity, dto)); }
+
+  @Put('estados-expediente/:id')
+  @RequierePermiso({ pagina_id: 26, codigo: 'estados_expediente:modificar', requiere_configuracion: true })
+  @ApiCatalogoGestion('actualizar', 'un estado de expediente')
+  async actualizar(@Param() params: CatalogoGestionIdDto, @Body() dto: CatalogoGestionDto) {
+    return respuesta(await this.useCase.actualizar(EstadoExpedienteEntity, params.id, dto));
   }
 }

@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 import { ProfesionalEntity } from '../infrastructure/db/entities/profesional.entity';
 import { SolicitudesAsesoriaUseCase } from './solicitudes-asesoria.use-case';
 import { SolicitudesCitasUseCase } from './solicitudes-citas.use-case';
+import { ExpedientesCitasUseCase } from './expedientes-citas.use-case';
 
 @Injectable()
 export class ProfesionalActualUseCase {
@@ -10,6 +11,7 @@ export class ProfesionalActualUseCase {
     private readonly dataSource: DataSource,
     private readonly solicitudes: SolicitudesAsesoriaUseCase,
     private readonly citas: SolicitudesCitasUseCase,
+    private readonly citasExpediente: ExpedientesCitasUseCase,
   ) {}
 
   private async exigirProfesional(usuarioId: number): Promise<void> {
@@ -25,6 +27,12 @@ export class ProfesionalActualUseCase {
 
   async listarCitas(usuarioId: number) {
     await this.exigirProfesional(usuarioId);
-    return this.citas.listarProfesional(usuarioId);
+    const [solicitudes, expedientes]: [{ id: number; fecha_inicio: string }[], { fecha_inicio: string }[]] = await Promise.all([
+      this.citas.listarProfesional(usuarioId), this.citasExpediente.listarProfesional(usuarioId),
+    ]);
+    return [
+      ...solicitudes.map(cita => ({ ...cita, origen: 'solicitud', clave: `solicitud-${cita.id}` })),
+      ...expedientes,
+    ].sort((a, b) => b.fecha_inicio.localeCompare(a.fecha_inicio));
   }
 }
