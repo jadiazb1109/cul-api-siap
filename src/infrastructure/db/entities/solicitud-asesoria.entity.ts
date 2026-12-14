@@ -17,6 +17,12 @@ export class SolicitudAsesoriaEntity {
   @Column({ type: 'integer', nullable: true })
   motivo_id: number | null;
 
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  motivo_descripcion: string | null;
+
+  @Column({ type: 'integer', nullable: true })
+  estado_id: number | null;
+
   @Column({ type: 'integer', nullable: true })
   profesional_id: number | null;
 

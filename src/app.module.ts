@@ -95,6 +95,11 @@ import { MotivosSolicitudController } from './routes/motivos-solicitud.controlle
 import { SolicitudDocumentoEntity } from './infrastructure/db/entities/solicitud-documento.entity';
 import { SolicitudesDocumentosUseCase } from './application/solicitudes-documentos.use-case';
 import { SolicitudesDocumentosController } from './routes/solicitudes-documentos.controller';
+import { EstadoSolicitudEntity } from './infrastructure/db/entities/estado-solicitud.entity';
+import { EstadoSolicitudRepository } from './infrastructure/repository/estado-solicitud.repository';
+import { EstadosSolicitudUseCase } from './application/estados-solicitud.use-case';
+import { ESTADO_SOLICITUD_REPOSITORY } from './domain/estado-solicitud';
+import { EstadosSolicitudController } from './routes/estados-solicitud.controller';
 
 @Module({
   imports: [
@@ -102,10 +107,10 @@ import { SolicitudesDocumentosController } from './routes/solicitudes-documentos
       useFactory: () => dataSource.options,
       dataSourceFactory: () => dataSource.initialize(),
     }),
-    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
+    TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, EstadoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, TiposDocumentoController, MotivosSolicitudController, SolicitudesDocumentosController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, SolicitudesDocumentosController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -118,6 +123,7 @@ import { SolicitudesDocumentosController } from './routes/solicitudes-documentos
     ProfesionalesUseCase,
     TiposDocumentoUseCase,
     MotivosSolicitudUseCase,
+    EstadosSolicitudUseCase,
     SolicitudesAsesoriaUseCase,
     SolicitudesDocumentosUseCase,
     TiposIdentificacionUseCase,
@@ -142,6 +148,7 @@ import { SolicitudesDocumentosController } from './routes/solicitudes-documentos
     { provide: PROFESIONAL_REPOSITORY, useClass: ProfesionalRepository },
     { provide: TIPO_DOCUMENTO_REPOSITORY, useClass: TipoDocumentoRepository },
     { provide: MOTIVO_SOLICITUD_REPOSITORY, useClass: MotivoSolicitudRepository },
+    { provide: ESTADO_SOLICITUD_REPOSITORY, useClass: EstadoSolicitudRepository },
     { provide: TIPO_IDENTIFICACION_REPOSITORY, useClass: TipoIdentificacionRepository },
     { provide: ROL_REPOSITORY, useClass: RolRepository },
   ],

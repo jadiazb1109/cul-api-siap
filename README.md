@@ -95,6 +95,26 @@ modificar motivos; la baja se realiza mediante `activo`. La migración crea
 `m_motivos_solicitud` y agrega la relación opcional `motivo_id` a las
 solicitudes existentes.
 
+Estados de solicitud usa la página 18 y la ruta `admin/estados-solicitud`.
+La API permite listar, consultar, crear y modificar estados; la baja se realiza
+mediante `activo`. Requiere `estados_solicitud:ver` y el permiso específico
+de cada acción. La migración crea `m_estados_solicitud` con fechas de
+auditoría, registra la página y los cinco permisos si faltan, y no los asigna
+a roles. Si la página 18 o su ruta pertenecen a otra página, la migración
+falla sin sobrescribirla. Al revertir la migración se conservan la página y
+los permisos para no eliminar registros o asignaciones preexistentes.
+Las solicitudes pueden tener un estado opcional y una descripción del motivo
+de hasta 500 caracteres. La migración deja ambos campos nulos para las
+solicitudes existentes. Al modificar una solicitud solo se permite asignar un
+estado activo; un estado previamente asignado puede conservarse si se desactiva.
+Los campos omitidos en la actualización conservan su valor anterior.
+Cada cambio de estado se guarda en `solicitudes_estados` junto con la fecha y el
+usuario autenticado, dentro de la misma transacción que la solicitud. Si se
+quita el estado, el historial registra un `estado_id` nulo. No se crean
+registros históricos para cambios anteriores a esta funcionalidad.
+`GET /api/admin/solicitudes-asesoria/:id/estados` devuelve el historial en
+orden cronológico y requiere el permiso de modificación de solicitudes.
+
 La migración crea `solicitudes_asesoria` con relaciones a los catálogos.
 `POST /api/general/solicitudes-asesoria` recibe el formulario público, valida
 sus campos condicionales y asigna automáticamente el período actual activo.

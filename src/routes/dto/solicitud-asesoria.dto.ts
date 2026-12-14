@@ -66,6 +66,12 @@ export class ActualizarSolicitudAsesoriaDto {
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   motivo_id?: number | null;
 
+  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(500)
+  motivo_descripcion?: string | null;
+
+  @IsOptional() @IsInt() @Min(1) @Max(2147483647)
+  estado_id?: number | null;
+
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   profesional_id?: number | null;
 
