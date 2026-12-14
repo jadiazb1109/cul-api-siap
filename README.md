@@ -26,6 +26,11 @@ Para una nueva funcionalidad, agregar sus componentes en las capas
 correspondientes y registrar sus componentes en `app.module.ts`. El dominio
 define los contratos y la infraestructura los implementa.
 
+Una migración renombra las columnas de base de datos de citas, períodos,
+documentos, sesiones y auditoría a `estado_id`, `usuario_id`, `es_actual` y
+`solicitud_id`, según corresponda. Se conservan los datos y los nombres
+existentes en los contratos HTTP.
+
 La documentación interactiva está disponible en `http://localhost:3000/api/docs`
 cuando la API está en ejecución. Para cada nueva API, agregar sus decoradores
 de documentación en `src/swagger` y aplicarlos en su controlador.
@@ -56,6 +61,24 @@ El usuario autenticado consulta o actualiza su estilo mediante
 sesión válida, sin exigir permisos administrativos de usuarios.
 `GET /api/admin/usuarios/me/cargo` consulta el cargo del profesional activo
 asociado al usuario autenticado, o devuelve `null` si no tiene uno.
+
+`GET /api/admin/profesional/solicitudes` y `GET /api/admin/profesional/citas`
+requieren una sesión válida, sin permisos adicionales. La API identifica al
+profesional activo por el usuario de la sesión y devuelve exclusivamente sus
+solicitudes y citas activas; si no hay profesional activo devuelve HTTP 403.
+`GET /api/admin/profesional/citas/:id/estados` devuelve el historial de una
+cita activa asignada al profesional activo de la sesión.
+La agenda general usa `GET /api/admin/agenda/opciones` y
+`GET /api/admin/agenda/citas?periodo_id=...&profesional_id=...`, protegidos por
+`solicitudes_citas:ver`. El historial de citas activas se consulta en
+`GET /api/admin/agenda/citas/:id/estados`; la gestión mediante `GET` y `POST`
+en `/api/admin/agenda/citas/:id/gestion` requiere además
+`solicitudes_citas:gestion`. Estos permisos permiten consultar y gestionar citas
+de cualquier profesional en la agenda general.
+Las citas requieren además una solicitud activa e incluyen el usuario que las
+registró. Las respuestas de estas rutas
+no se guardan en la auditoría. Las acciones de las solicitudes siguen sujetas a
+los permisos de sus endpoints existentes.
 
 El catálogo de prioridades usa la página con ID 13 y ruta `admin/prioridades`.
 Registre manualmente la página y los permisos `prioridades:ver`,
@@ -135,13 +158,30 @@ observaciones. La cita y la gestión se crean juntas, con el período actual.
 `GET /api/admin/solicitudes-asesoria/gestiones/citas/opciones` y
 `GET /api/admin/solicitudes-asesoria/gestiones/citas/disponibilidad` requieren
 permiso para adicionar gestiones. La disponibilidad recibe `profesional_id`,
-`fecha_inicio` y `fecha_fin` e informa cruces sin impedirlos.
+`fecha_inicio` y `fecha_fin` e informa cruces sin impedirlos, incluyendo
+solicitud, estado y horario de cada cita que se cruza.
+`GET /api/admin/solicitudes-asesoria/:solicitudId/gestiones/citas/disponibilidad`
+recibe `fecha_inicio` y `fecha_fin` y devuelve los horarios de las citas activas
+que se cruzan en `cruces`; requiere permiso para adicionar gestiones. Al crear o actualizar
+una cita se rechazan los cruces con otras citas activas de la misma solicitud,
+pero se permiten cruces de horario para un profesional entre solicitudes.
 Las fechas de cita usan hora local sin zona, `YYYY-MM-DDTHH:mm:ss`.
 `GET /api/admin/solicitudes-asesoria/citas/:id` y `GET .../citas/:id/estados`
 requieren permiso para ver gestiones. `PUT .../citas/:id` requiere
 `solicitudes_asesoria:modificar` y recibe los mismos datos de cita más
 `reprogramada`; el horario solo cambia cuando esta es verdadera. La creación y
 cada cambio de estado u horario se registran en `solicitudes_citas_estados`.
+`GET` y `POST /api/admin/profesional/citas/:id/gestion` requieren el permiso
+`solicitudes_citas:gestion` de la página 11, independiente de los permisos de
+gestiones de solicitudes. Solo permiten gestionar citas activas asignadas al
+profesional activo de la sesión. El POST actualiza la cita y agrega en una
+transacción una gestión vinculada en `solicitudes_gestiones`, con el período
+actual, `agendo_cita` verdadero y el usuario de la sesión. Para cambiar el
+horario exige `reprogramar: true`; las observaciones son de solo lectura.
+El historial incluye la gestión original, las demás gestiones vinculadas,
+incluidas las desactivadas, y los seguimientos anteriores registrados en
+`solicitudes_citas_seguimientos`. Las migraciones conservan el permiso
+existente y no asignan permisos a roles.
 `DELETE /api/admin/solicitudes-asesoria/:solicitudId/gestiones/:gestionId`
 desactiva la gestión y su cita activa, y requiere `solicitudes_gestiones:eliminar`.
 Las gestiones anteriores sin cita vinculada se conservan sin cambios.

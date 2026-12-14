@@ -25,6 +25,10 @@ const formatos: Record<string, { firma: string; mime: string }> = {
   '.docx': { firma: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
 };
 
+function documentoRespuesta({ solicitud_id, ...documento }: SolicitudDocumentoEntity) {
+  return { ...documento, id_solicitud: solicitud_id };
+}
+
 @Injectable()
 export class SolicitudesDocumentosUseCase {
   private readonly logger = new Logger(SolicitudesDocumentosUseCase.name);
@@ -51,16 +55,16 @@ export class SolicitudesDocumentosUseCase {
     return this.documentos.createQueryBuilder('documento')
       .innerJoin(TipoDocumentoEntity, 'tipo', 'tipo.id = documento.tipo_id')
       .leftJoin(UsuarioEntity, 'usuario', 'usuario.id = documento.usuario_id')
-      .select(['documento.id', 'documento.fecha', 'documento.tipo_id', 'documento.id_solicitud', 'documento.usuario_id', 'documento.descripcion',
+      .select(['documento.id', 'documento.fecha', 'documento.tipo_id', 'documento.solicitud_id', 'documento.usuario_id', 'documento.descripcion',
         'documento.ruta', 'documento.nombre_cargado', 'documento.nombre_generado', 'documento.activo'])
       .addSelect('tipo.descripcion', 'tipo_descripcion')
       .addSelect('usuario.usuario', 'usuario_nombre')
-      .where('documento.id_solicitud = :idSolicitud', { idSolicitud })
+      .where('documento.solicitud_id = :idSolicitud', { idSolicitud })
       .orderBy('documento.fecha', 'DESC')
       .addOrderBy('documento.id', 'DESC')
       .getRawAndEntities()
       .then(({ entities, raw }) => entities.map((documento, index) => ({
-        ...documento, tipo: raw[index].tipo_descripcion as string, usuario: raw[index].usuario_nombre as string | null,
+        ...documentoRespuesta(documento), tipo: raw[index].tipo_descripcion as string, usuario: raw[index].usuario_nombre as string | null,
       })));
   }
 
@@ -85,10 +89,11 @@ export class SolicitudesDocumentosUseCase {
     await fs.mkdir(directorio, { recursive: true, mode: 0o700 });
     await fs.writeFile(destino, archivo.buffer, { flag: 'wx', mode: 0o600 });
     try {
-      return await this.documentos.save(this.documentos.create({
-        tipo_id: datos.tipo_id, id_solicitud: idSolicitud, usuario_id: usuarioId, descripcion, ruta,
+      const documento = await this.documentos.save(this.documentos.create({
+        tipo_id: datos.tipo_id, solicitud_id: idSolicitud, usuario_id: usuarioId, descripcion, ruta,
         nombre_cargado: nombre, nombre_generado: generado, activo: true,
       }));
+      return documentoRespuesta(documento);
     } catch (error) {
       try { await fs.unlink(destino); } catch (cleanupError) {
         this.logger.error(`No se pudo retirar el archivo ${generado} tras fallar el registro.`, cleanupError instanceof Error ? cleanupError.stack : String(cleanupError));
@@ -98,7 +103,7 @@ export class SolicitudesDocumentosUseCase {
   }
 
   private async buscar(idSolicitud: number, id: number) {
-    const documento = await this.documentos.findOneBy({ id, id_solicitud: idSolicitud });
+    const documento = await this.documentos.findOneBy({ id, solicitud_id: idSolicitud });
     if (!documento) throw new NotFoundException('El documento no existe en esta solicitud.');
     return documento;
   }
@@ -125,7 +130,7 @@ export class SolicitudesDocumentosUseCase {
   async eliminar(idSolicitud: number, id: number): Promise<void> {
     const documento = await this.buscar(idSolicitud, id);
     if (!documento.activo) throw new BadRequestException('El documento ya está eliminado.');
-    const resultado = await this.documentos.update({ id, id_solicitud: idSolicitud, activo: true }, { activo: false });
+    const resultado = await this.documentos.update({ id, solicitud_id: idSolicitud, activo: true }, { activo: false });
     if (!resultado.affected) throw new BadRequestException('El documento ya está eliminado.');
   }
 }

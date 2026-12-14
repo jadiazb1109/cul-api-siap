@@ -12,7 +12,7 @@ export class SolicitudDocumentoEntity {
   tipo_id: number;
 
   @Column({ type: 'integer' })
-  id_solicitud: number;
+  solicitud_id: number;
 
   @Column({ type: 'integer', nullable: true })
   usuario_id: number | null;

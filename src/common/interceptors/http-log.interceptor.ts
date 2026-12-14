@@ -68,7 +68,7 @@ export class HttpLogInterceptor implements NestInterceptor {
     try {
       const datosSensibles = this.esSolicitudAsesoria(request);
       await this.logs.save(this.logs.create({
-        user_id: request.usuario?.sub ?? null,
+        usuario_id: request.usuario?.sub ?? null,
         method: request.method.slice(0, 12),
         path: datosSensibles ? this.rutaSolicitudAsesoria(request) : request.originalUrl?.slice(0, 255) ?? request.url.slice(0, 255),
         status_code: statusCode,
@@ -94,11 +94,14 @@ export class HttpLogInterceptor implements NestInterceptor {
   }
 
   private esSolicitudAsesoria(request: Request): boolean {
-    return /^\/api\/(?:general|admin)\/solicitudes-asesoria(?:\/|$|-opciones\/?$)/i.test(request.path);
+    return /^\/api\/(?:general|admin)\/solicitudes-asesoria(?:\/|$|-opciones\/?$)/i.test(request.path) ||
+      /^\/api\/admin\/profesional\/(?:solicitudes|citas)(?:\/|$)/i.test(request.path);
   }
 
   private rutaSolicitudAsesoria(request: Request): string {
     const path = request.path.toLowerCase();
+    if (/^\/api\/admin\/profesional\/(?:solicitudes|citas)\/?$/.test(path)) return path.replace(/\/$/, '');
+    if (/^\/api\/admin\/profesional\/citas\/\d+\/gestion\/?$/.test(path)) return '/api/admin/profesional/citas/:id/gestion';
     const base = path.startsWith('/api/general/') ? '/api/general/solicitudes-asesoria' : '/api/admin/solicitudes-asesoria';
     if (path.endsWith('-opciones') || path.endsWith('-opciones/')) return base + '-opciones';
     const resto = path.slice(base.length).replace(/^\/+|\/+$/g, '');

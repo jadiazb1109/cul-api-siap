@@ -15,7 +15,7 @@ export class PeriodoEntity {
   fecha_fin: string;
 
   @Column({ type: 'boolean', default: false })
-  is_actual: boolean;
+  es_actual: boolean;
 
   @Column({ type: 'boolean', default: true })
   activo: boolean;

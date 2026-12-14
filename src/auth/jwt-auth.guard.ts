@@ -35,7 +35,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Token inválido o expirado');
     }
     if (!Number.isSafeInteger(usuario.sub) || usuario.sub < 1 ||
-        !(await this.sesiones.existsBy({ id_usuario: usuario.sub, token, activa: true }))) {
+        !(await this.sesiones.existsBy({ usuario_id: usuario.sub, token, activa: true }))) {
       throw new UnauthorizedException('Sesión inválida o finalizada');
     }
     request.usuario = usuario;

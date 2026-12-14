@@ -74,7 +74,7 @@ export class RecuperacionService {
       await manager.update(UsuarioEntity, usuario.id, {
         clave, codigo_recuperacion: null, codigo_recuperacion_expira_at: null,
       });
-      await manager.update(UsuarioSesionEntity, { id_usuario: usuario.id, activa: true }, { activa: false });
+      await manager.update(UsuarioSesionEntity, { usuario_id: usuario.id, activa: true }, { activa: false });
       return true;
     });
     if (!valido) throw new BadRequestException('El código es inválido o expiró.');
