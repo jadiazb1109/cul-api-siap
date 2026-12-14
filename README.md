@@ -81,11 +81,9 @@ no se guardan en la auditoría. Las acciones de las solicitudes siguen sujetas a
 los permisos de sus endpoints existentes.
 
 El catálogo de prioridades usa la página con ID 13 y ruta `admin/prioridades`.
-Registre manualmente la página y los permisos `prioridades:ver`,
+El inventario registra la página y los permisos `prioridades:ver`,
 `prioridades:adicionar`, `prioridades:modificar`, `prioridades:consultar` y
-`prioridades:exportar`, y asígnelos a los roles correspondientes. Mientras no
-se configure ningún permiso para la página, permanece abierta a usuarios
-autenticados, según el comportamiento general de permisos.
+`prioridades:exportar`. Los demás roles deben recibirlos según corresponda.
 La API permite listar, consultar, crear y modificar prioridades; la baja se
 realiza mediante `activo`. La migración crea `m_prioridades` al iniciar la API.
 
@@ -220,8 +218,8 @@ Las rutas autenticadas `GET /api/admin/solicitudes-asesoria`,
 `GET /api/admin/solicitudes-asesoria/:id` y
 `PUT /api/admin/solicitudes-asesoria/:id` usan la página 11 y los permisos
 `solicitudes_asesoria:ver`, `solicitudes_asesoria:consultar` y `solicitudes_asesoria:modificar` según
-corresponda. La exportación en la aplicación usa `solicitudes_asesoria:exportar`; estos
-permisos deben configurarse y asignarse manualmente. El historial de auditoría
+corresponda. La exportación en la aplicación usa `solicitudes_asesoria:exportar`;
+los demás roles deben recibir los permisos según corresponda. El historial de auditoría
 omite los cuerpos y detalles de error de estas rutas por contener datos sensibles.
 El motivo se asigna administrativamente y puede quedar sin definir; las opciones
 incluyen motivos inactivos para conservar la visualización histórica.
@@ -249,7 +247,7 @@ La migración crea `solicitudes_documentos` al iniciar la API.
 
 Las rutas de documentos están protegidas por los permisos de la página 11:
 `solicitudes_documentos:ver`, `solicitudes_documentos:adicionar` y
-`solicitudes_documentos:eliminar`. Deben registrarse y asignarse a los roles;
+`solicitudes_documentos:eliminar`. Los demás roles deben recibirlos según corresponda;
 el permiso `ver` también es necesario para adicionar o eliminar. Son:
 
 - `GET /api/admin/solicitudes-asesoria/documentos/tipos` (adicionar).
@@ -347,6 +345,32 @@ Las migraciones están en `src/infrastructure/db/migrations` y el datasource en
 `src/infrastructure/db/postgres.ts`. TypeORM ejecuta las migraciones pendientes
 al iniciar la API. La migración actual crea `m_tipos_solicitud` sin registros
 iniciales; el usuario de conexión necesita permisos para crear tablas.
+
+El inventario de `src/infrastructure/db/catalogo-permisos.ts` contiene las
+páginas y los permisos iniciales, además de los datos no secretos del usuario 1
+y del rol 1. La migración crea los registros faltantes y al iniciar la API se
+sincronizan las descripciones y estados de los permisos del catálogo. Los IDs de
+permisos y de sus relaciones son automáticos; se conservan los existentes.
+El usuario 1 recibe el rol 1 y este recibe todos los permisos existentes en la
+base. Se mantienen los demás roles y asignaciones, y no se eliminan permisos
+ajenos al catálogo. Los permisos retirados del uso deben marcarse inactivos en
+el catálogo; cambiar un código crea un permiso nuevo y no mueve sus asignaciones.
+
+Para introducir o modificar permisos en todos los ambientes, actualice el
+catálogo y despliegue esa versión de la API en cada ambiente. Cambios realizados
+solo en una base no se propagan a las demás y las descripciones y estados del
+catálogo se restablecen al reiniciar. Cada inicio vuelve a asignar al rol 1
+todos los permisos existentes. Los datos y contraseñas de un usuario o rol 1
+ya existente no se sobrescriben. Si sus identidades, o los IDs y rutas de las
+páginas, entran en conflicto con el inventario, el inicio falla sin alterarlos.
+Al registrar permisos en una página sin configuración previa, su acceso pasa
+a requerir los permisos correspondientes; revise las asignaciones de otros roles.
+
+Si todavía no existe el usuario 1, configure `SIAP_ADMIN_INITIAL_PASSWORD`
+mediante un secreto del entorno antes de iniciar la API. Debe tener entre 8 y
+72 caracteres, máximo 72 bytes UTF-8, mayúscula, minúscula y número. La clave
+se guarda como hash y no se incluye en el catálogo. Docker Compose pasa esta
+variable a la API; puede retirarse del entorno después de crear el usuario.
 
 El script `src/infrastructure/db/initialization.sql` se ejecuta al inicializar
 por primera vez la base de datos del contenedor. Si la base ya existe, sus
