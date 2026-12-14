@@ -4,6 +4,7 @@ import { EntityManager, Repository } from 'typeorm';
 import { DatosInvalidosError, RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
 import { CargoEntity } from '../infrastructure/db/entities/cargo.entity';
 import { DepartamentoEntity } from '../infrastructure/db/entities/departamento.entity';
+import { EstadoSolicitudEntity } from '../infrastructure/db/entities/estado-solicitud.entity';
 import { MotivoSolicitudEntity } from '../infrastructure/db/entities/motivo-solicitud.entity';
 import { PeriodoEntity } from '../infrastructure/db/entities/periodo.entity';
 import { PoblacionEntity } from '../infrastructure/db/entities/poblacion.entity';
@@ -11,6 +12,7 @@ import { PrioridadEntity } from '../infrastructure/db/entities/prioridad.entity'
 import { ProfesionalEntity } from '../infrastructure/db/entities/profesional.entity';
 import { ProgramaEntity } from '../infrastructure/db/entities/programa.entity';
 import { SolicitudAsesoriaEntity } from '../infrastructure/db/entities/solicitud-asesoria.entity';
+import { SolicitudEstadoEntity } from '../infrastructure/db/entities/solicitud-estado.entity';
 import { TipoIdentificacionEntity } from '../infrastructure/db/entities/tipo-identificacion.entity';
 import { TipoRemisionEntity } from '../infrastructure/db/entities/tipo-remision.entity';
 import { TipoSolicitudEntity } from '../infrastructure/db/entities/tipo-solicitud.entity';
@@ -23,6 +25,7 @@ export interface SolicitudAsesoriaVista extends Omit<SolicitudAsesoriaEntity, 'f
   periodo: string;
   prioridad: string | null;
   motivo: string | null;
+  estado: string | null;
   profesional: string | null;
   tipo_solicitud: string;
   tipo_remision: string | null;
@@ -30,6 +33,13 @@ export interface SolicitudAsesoriaVista extends Omit<SolicitudAsesoriaEntity, 'f
   programa: string | null;
   departamento: string | null;
   tipo_identificacion: string | null;
+}
+
+export interface HistorialEstadoSolicitud {
+  id: number;
+  fecha: string;
+  estado: string | null;
+  usuario: string;
 }
 
 function normalizar(valor: string): string {
@@ -136,7 +146,24 @@ export class SolicitudesAsesoriaUseCase {
     return solicitud;
   }
 
-  async actualizar(id: number, datos: ActualizarSolicitudAsesoriaDto): Promise<SolicitudAsesoriaVista> {
+  async historialEstados(id: number): Promise<HistorialEstadoSolicitud[]> {
+    if (!await this.solicitudes.existsBy({ id })) {
+      throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
+    }
+    return this.solicitudes.manager.createQueryBuilder(SolicitudEstadoEntity, 'historial')
+      .leftJoin(EstadoSolicitudEntity, 'estado', 'estado.id = historial.estado_id')
+      .innerJoin(UsuarioEntity, 'usuario', 'usuario.id = historial.usuario_id')
+      .select('historial.id', 'id')
+      .addSelect(`to_char(historial.fecha, 'YYYY-MM-DD HH24:MI')`, 'fecha')
+      .addSelect('estado.descripcion', 'estado')
+      .addSelect('usuario.usuario', 'usuario')
+      .where('historial.solicitud_id = :id', { id })
+      .orderBy('historial.fecha', 'ASC')
+      .addOrderBy('historial.id', 'ASC')
+      .getRawMany<HistorialEstadoSolicitud>();
+  }
+
+  async actualizar(id: number, datos: ActualizarSolicitudAsesoriaDto, usuarioId: number): Promise<SolicitudAsesoriaVista> {
     await this.solicitudes.manager.transaction(async manager => {
       const solicitud = await manager.findOne(SolicitudAsesoriaEntity, {
         where: { id },
@@ -152,6 +179,9 @@ export class SolicitudesAsesoriaUseCase {
       if (datos.motivo_id && !await manager.findOneBy(MotivoSolicitudEntity, { id: datos.motivo_id })) {
         throw new DatosInvalidosError('El motivo seleccionado no existe');
       }
+      if (datos.estado_id && datos.estado_id !== solicitud.estado_id) {
+        await this.exigirActivo(manager, EstadoSolicitudEntity, datos.estado_id, 'El estado de solicitud');
+      }
       if (datos.profesional_id && !await manager.findOneBy(ProfesionalEntity, { id: datos.profesional_id })) {
         throw new DatosInvalidosError('El profesional seleccionado no existe');
       }
@@ -160,27 +190,34 @@ export class SolicitudesAsesoriaUseCase {
       }
       const tipo = await manager.findOneByOrFail(TipoSolicitudEntity, { id: solicitud.tipo_solicitud_id });
       this.validarDatosPersonales(normalizar(tipo.descripcion) === 'VOLUNTARIA', datos);
+      const estadoId = datos.estado_id === undefined ? solicitud.estado_id : datos.estado_id;
       await manager.save(SolicitudAsesoriaEntity, {
         ...solicitud,
         ...datos,
         prioridad_id: datos.prioridad_id ?? null,
         motivo_id: datos.motivo_id === undefined ? solicitud.motivo_id : datos.motivo_id,
+        motivo_descripcion: datos.motivo_descripcion === undefined ? solicitud.motivo_descripcion : datos.motivo_descripcion,
+        estado_id: estadoId,
         profesional_id: datos.profesional_id ?? null,
         tipo_identificacion_id: datos.tipo_identificacion_id ?? null,
         numero_identificacion: datos.numero_identificacion ?? null,
         correo: datos.correo ?? null,
         telefono: datos.telefono ?? null,
       });
+      if (estadoId !== solicitud.estado_id) {
+        await manager.insert(SolicitudEstadoEntity, { solicitud_id: solicitud.id, estado_id: estadoId, usuario_id: usuarioId });
+      }
     });
     return this.buscar(id);
   }
 
   async opciones() {
     const manager = this.solicitudes.manager;
-    const [periodos, prioridades, motivos, tiposIdentificacion, profesionales] = await Promise.all([
+    const [periodos, prioridades, motivos, estados, tiposIdentificacion, profesionales] = await Promise.all([
       manager.find(PeriodoEntity, { select: { id: true, descripcion: true, activo: true, is_actual: true }, order: { id: 'DESC' } }),
       manager.find(PrioridadEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.find(MotivoSolicitudEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+      manager.find(EstadoSolicitudEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.find(TipoIdentificacionEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.createQueryBuilder(ProfesionalEntity, 'profesional')
         .innerJoin(UsuarioEntity, 'usuario', 'usuario.id = profesional.usuario_id')
@@ -193,7 +230,7 @@ export class SolicitudesAsesoriaUseCase {
         .addOrderBy('profesional.id', 'ASC')
         .getRawMany<{ id: number; descripcion: string; cargo: string; activo: boolean }>(),
     ]);
-    return { periodos, prioridades, motivos, tipos_identificacion: tiposIdentificacion, profesionales };
+    return { periodos, prioridades, motivos, estados, tipos_identificacion: tiposIdentificacion, profesionales };
   }
 
   private async consultar(id?: number): Promise<SolicitudAsesoriaVista[]> {
@@ -203,6 +240,7 @@ export class SolicitudesAsesoriaUseCase {
       .innerJoin(PoblacionEntity, 'poblacion', 'poblacion.id = solicitud.poblacion_id')
       .leftJoin(PrioridadEntity, 'prioridad', 'prioridad.id = solicitud.prioridad_id')
       .leftJoin(MotivoSolicitudEntity, 'motivo', 'motivo.id = solicitud.motivo_id')
+      .leftJoin(EstadoSolicitudEntity, 'estado', 'estado.id = solicitud.estado_id')
       .leftJoin(ProfesionalEntity, 'profesional', 'profesional.id = solicitud.profesional_id')
       .leftJoin(UsuarioEntity, 'usuario', 'usuario.id = profesional.usuario_id')
       .leftJoin(TipoRemisionEntity, 'remision', 'remision.id = solicitud.tipo_remision_id')
@@ -213,6 +251,7 @@ export class SolicitudesAsesoriaUseCase {
       .addSelect('periodo.descripcion', 'periodo_nombre')
       .addSelect('prioridad.descripcion', 'prioridad_nombre')
       .addSelect('motivo.descripcion', 'motivo_nombre')
+      .addSelect('estado.descripcion', 'estado_nombre')
       .addSelect('usuario.nombre', 'profesional_nombre')
       .addSelect('tipo.descripcion', 'tipo_nombre')
       .addSelect('remision.descripcion', 'remision_nombre')
@@ -228,6 +267,7 @@ export class SolicitudesAsesoriaUseCase {
       periodo_nombre: string;
       prioridad_nombre: string | null;
       motivo_nombre: string | null;
+      estado_nombre: string | null;
       profesional_nombre: string | null;
       tipo_nombre: string;
       remision_nombre: string | null;
@@ -242,6 +282,7 @@ export class SolicitudesAsesoriaUseCase {
       periodo: raw[index].periodo_nombre,
       prioridad: raw[index].prioridad_nombre,
       motivo: raw[index].motivo_nombre,
+      estado: raw[index].estado_nombre,
       profesional: raw[index].profesional_nombre,
       tipo_solicitud: raw[index].tipo_nombre,
       tipo_remision: raw[index].remision_nombre,

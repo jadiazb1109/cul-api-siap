@@ -44,6 +44,8 @@ const actualizarSchema = {
     periodo_id: id,
     prioridad_id: { ...id, nullable: true },
     motivo_id: { ...id, nullable: true },
+    motivo_descripcion: { ...cadena(500), nullable: true },
+    estado_id: { ...id, nullable: true },
     profesional_id: { ...id, nullable: true },
     nombre_completo: cadena(180),
     ...opcionalesPersonales,
@@ -73,7 +75,7 @@ export const ApiListarSolicitudesAsesoria = () => applyDecorators(
 
 export const ApiOpcionesSolicitudesAsesoria = () => applyDecorators(
   ApiOperation({ summary: 'Listar opciones para administrar solicitudes' }),
-  ApiOkResponse({ description: 'Períodos con indicador is_actual, prioridades, motivos, profesionales con cargo y tipos de identificación' }),
+  ApiOkResponse({ description: 'Períodos con indicador is_actual, prioridades, motivos, estados, profesionales con cargo y tipos de identificación; incluye registros inactivos para mostrar relaciones históricas' }),
 );
 
 export const ApiBuscarSolicitudAsesoria = () => applyDecorators(
@@ -83,8 +85,21 @@ export const ApiBuscarSolicitudAsesoria = () => applyDecorators(
   ApiNotFoundResponse({ description: 'Solicitud no encontrada' }),
 );
 
+export const ApiHistorialEstadosSolicitud = () => applyDecorators(
+  ApiOperation({ summary: 'Consultar historial de estados de una solicitud' }),
+  paramId(),
+  ApiOkResponse({
+    description: 'Historial ordenado cronológicamente; estado es nulo cuando se quitó',
+    schema: { type: 'array', items: {
+      type: 'object', required: ['id', 'fecha', 'estado', 'usuario'],
+      properties: { id, fecha: cadena(), estado: { ...cadena(), nullable: true }, usuario: cadena() },
+    } },
+  }),
+  ApiNotFoundResponse({ description: 'Solicitud no encontrada' }),
+);
+
 export const ApiActualizarSolicitudAsesoria = () => applyDecorators(
-  ApiOperation({ summary: 'Modificar asignación y datos personales de la solicitud' }),
+  ApiOperation({ summary: 'Modificar asignación y datos personales de la solicitud; los cambios de estado se registran con el usuario autenticado' }),
   paramId(),
   ApiBody({ schema: actualizarSchema }),
   ApiOkResponse({ description: 'Solicitud actualizada' }),
