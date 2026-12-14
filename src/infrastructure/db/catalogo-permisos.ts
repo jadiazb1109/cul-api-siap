@@ -27,6 +27,7 @@ export const PAGINAS_CATALOGO: readonly PaginaCatalogo[] = [
   {"id":20,"titulo":"TIPOS DE CONTACTO","ruta":"admin/tipos-contacto","descripcion":"Administra los tipos de contacto","activo":true},
   {"id":21,"titulo":"RESULTADOS DE GESTION","ruta":"admin/resultados-gestion","descripcion":"Administra los resultados de gestion","activo":true},
   {"id":22,"titulo":"ESTADOS DE CITA","ruta":"admin/estados-cita","descripcion":"administra los estados de la cita","activo":true},
+  {"id":23,"titulo":"DASHBOARD","ruta":"admin/dashboard","descripcion":"Consulta de indicadores","activo":true},
 ];
 
 export const PERMISOS_CATALOGO: readonly PermisoCatalogo[] = [
@@ -146,4 +147,5 @@ export const PERMISOS_CATALOGO: readonly PermisoCatalogo[] = [
   {"pagina_id":22,"codigo":"estados_citas:exportar","descripcion":"Permite exportar los estados de cita","activo":true},
   {"pagina_id":22,"codigo":"estados_citas:modificar","descripcion":"Permite modificar un estado de cita","activo":true},
   {"pagina_id":22,"codigo":"estados_citas:ver","descripcion":"Permite ver la página de estados de cita","activo":true},
+  {"pagina_id":23,"codigo":"dashboard:ver","descripcion":"Permite ver la página de dashboard","activo":true},
 ];
