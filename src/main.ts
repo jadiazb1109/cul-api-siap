@@ -2,9 +2,12 @@ import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { configurarSwagger } from './swagger/swagger';
+import { DataSource } from 'typeorm';
+import { sincronizarInventario } from './infrastructure/db/sincronizar-inventario';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+  await app.get(DataSource).transaction(manager => sincronizarInventario(manager));
   app.setGlobalPrefix('api', {
     exclude: [
       { path: '', method: RequestMethod.GET },
