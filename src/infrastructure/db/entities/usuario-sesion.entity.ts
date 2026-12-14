@@ -7,10 +7,10 @@ export class UsuarioSesionEntity {
   id: number;
 
   @Column({ type: 'integer' })
-  id_usuario: number;
+  usuario_id: number;
 
   @ManyToOne(() => UsuarioEntity, { onUpdate: 'CASCADE', onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'id_usuario' })
+  @JoinColumn({ name: 'usuario_id' })
   usuario: UsuarioEntity;
 
   @CreateDateColumn({ type: 'timestamp' })

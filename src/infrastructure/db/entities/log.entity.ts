@@ -7,10 +7,10 @@ export class LogEntity {
   id: number;
 
   @Column({ type: 'integer', nullable: true })
-  user_id: number | null;
+  usuario_id: number | null;
 
   @ManyToOne(() => UsuarioEntity, { nullable: true, onUpdate: 'CASCADE', onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'user_id' })
+  @JoinColumn({ name: 'usuario_id' })
   usuario: UsuarioEntity | null;
 
   @Column({ type: 'varchar', length: 12 })

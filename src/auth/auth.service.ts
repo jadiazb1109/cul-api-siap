@@ -53,7 +53,7 @@ export class AuthService {
       });
 
       await manager.save(UsuarioSesionEntity, manager.create(UsuarioSesionEntity, {
-        id_usuario: usuarioEncontrado.id,
+        usuario_id: usuarioEncontrado.id,
         ip: ip.slice(0, 255),
         token: accessToken,
       }));
@@ -88,7 +88,7 @@ export class AuthService {
       await manager.update(UsuarioEntity, { id: usuarioId }, {
         clave, codigo_recuperacion: null, codigo_recuperacion_expira_at: null,
       });
-      await manager.update(UsuarioSesionEntity, { id_usuario: usuarioId, activa: true }, { activa: false });
+      await manager.update(UsuarioSesionEntity, { usuario_id: usuarioId, activa: true }, { activa: false });
     });
   }
 

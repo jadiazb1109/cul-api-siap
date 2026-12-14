@@ -60,7 +60,7 @@ export class SolicitudesAsesoriaUseCase {
   async crear(datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean }> {
     const resultado = await this.solicitudes.manager.transaction(async manager => {
       const periodo = await manager.findOne(PeriodoEntity, {
-        where: { is_actual: true, activo: true },
+        where: { es_actual: true, activo: true },
         lock: { mode: 'pessimistic_read' },
       });
       if (!periodo) throw new DatosInvalidosError('No existe un período actual activo para recibir solicitudes');
@@ -140,6 +140,10 @@ export class SolicitudesAsesoriaUseCase {
 
   async listar(): Promise<SolicitudAsesoriaVista[]> {
     return this.consultar();
+  }
+
+  async listarProfesional(usuarioId: number): Promise<SolicitudAsesoriaVista[]> {
+    return this.consultar(undefined, usuarioId);
   }
 
   async buscar(id: number): Promise<SolicitudAsesoriaVista> {
@@ -237,7 +241,7 @@ export class SolicitudesAsesoriaUseCase {
   async opciones() {
     const manager = this.solicitudes.manager;
     const [periodos, prioridades, motivos, estados, tiposIdentificacion, profesionales, poblaciones, programas, departamentos] = await Promise.all([
-      manager.find(PeriodoEntity, { select: { id: true, descripcion: true, activo: true, is_actual: true }, order: { id: 'DESC' } }),
+      manager.find(PeriodoEntity, { select: { id: true, descripcion: true, activo: true, es_actual: true }, order: { id: 'DESC' } }),
       manager.find(PrioridadEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.find(MotivoSolicitudEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.find(EstadoSolicitudEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
@@ -256,10 +260,10 @@ export class SolicitudesAsesoriaUseCase {
       manager.find(ProgramaEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
       manager.find(DepartamentoEntity, { select: { id: true, descripcion: true, activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
     ]);
-    return { periodos, prioridades, motivos, estados, tipos_identificacion: tiposIdentificacion, profesionales, poblaciones, programas, departamentos };
+    return { periodos: periodos.map(({ es_actual, ...periodo }) => ({ ...periodo, is_actual: es_actual })), prioridades, motivos, estados, tipos_identificacion: tiposIdentificacion, profesionales, poblaciones, programas, departamentos };
   }
 
-  private async consultar(id?: number): Promise<SolicitudAsesoriaVista[]> {
+  private async consultar(id?: number, usuarioProfesionalId?: number): Promise<SolicitudAsesoriaVista[]> {
     const query = this.solicitudes.createQueryBuilder('solicitud')
       .innerJoin(PeriodoEntity, 'periodo', 'periodo.id = solicitud.periodo_id')
       .innerJoin(TipoSolicitudEntity, 'tipo', 'tipo.id = solicitud.tipo_solicitud_id')
@@ -289,6 +293,11 @@ export class SolicitudesAsesoriaUseCase {
       .orderBy('solicitud.fecha', 'DESC')
       .addOrderBy('solicitud.id', 'DESC');
     if (id !== undefined) query.where('solicitud.id = :id', { id });
+    if (usuarioProfesionalId !== undefined) {
+      query.andWhere('profesional.usuario_id = :usuarioProfesionalId', { usuarioProfesionalId })
+        .andWhere('profesional.activo = :profesionalActivo', { profesionalActivo: true })
+        .andWhere('solicitud.activo = :solicitudActiva', { solicitudActiva: true });
+    }
     const { entities, raw } = await query.getRawAndEntities<{
       fecha_local: string;
       periodo_nombre: string;

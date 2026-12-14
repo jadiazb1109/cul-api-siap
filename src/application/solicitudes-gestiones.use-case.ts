@@ -7,25 +7,20 @@ import { SolicitudGestionEntity } from '../infrastructure/db/entities/solicitud-
 import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
 import { CrearSolicitudGestionDto } from '../routes/dto/solicitud-gestion.dto';
 import { SolicitudesCitasUseCase } from './solicitudes-citas.use-case';
+import { CatalogosGestionUseCase } from './catalogos-gestion.use-case';
 
 @Injectable()
 export class SolicitudesGestionesUseCase {
-  constructor(private readonly dataSource: DataSource, private readonly citas: SolicitudesCitasUseCase) {}
+  constructor(private readonly dataSource: DataSource, private readonly citas: SolicitudesCitasUseCase, private readonly catalogos: CatalogosGestionUseCase) {}
 
   async opciones() {
-    const seleccionar = { id: true, descripcion: true } as const;
-    const [tipos, contactos, resultados] = await Promise.all([
-      this.dataSource.getRepository(TipoGestionEntity).find({ select: seleccionar, where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
-      this.dataSource.getRepository(TipoContactoEntity).find({ select: seleccionar, where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
-      this.dataSource.getRepository(ResultadoGestionEntity).find({ select: seleccionar, where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
-    ]);
-    return { tipos, contactos, resultados };
+    return this.catalogos.opcionesGestion();
   }
 
   async periodoActual() {
     const periodo = await this.dataSource.getRepository(PeriodoEntity).findOne({
       select: { id: true, descripcion: true },
-      where: { is_actual: true, activo: true },
+      where: { es_actual: true, activo: true },
     });
     return { periodo };
   }
@@ -42,10 +37,10 @@ export class SolicitudesGestionesUseCase {
       .leftJoin(PeriodoEntity, 'periodo', 'periodo.id = gestion.periodo_id')
       .leftJoin('solicitudes_citas', 'cita', 'cita.id = gestion.cita_id')
       .leftJoin('m_prioridades', 'cita_prioridad', 'cita_prioridad.id = cita.prioridad_id')
-      .leftJoin('m_estados_cita', 'cita_estado', 'cita_estado.id = cita.id_estado')
+      .leftJoin('m_estados_cita', 'cita_estado', 'cita_estado.id = cita.estado_id')
       .leftJoin('profesionales', 'cita_profesional', 'cita_profesional.id = cita.profesional_id')
       .leftJoin('usuarios', 'cita_usuario', 'cita_usuario.id = cita_profesional.usuario_id')
-      .leftJoin('usuarios', 'cita_registro_usuario', 'cita_registro_usuario.id = cita.id_usuario')
+      .leftJoin('usuarios', 'cita_registro_usuario', 'cita_registro_usuario.id = cita.usuario_id')
       .leftJoin('m_cargos', 'cita_cargo', 'cita_cargo.id = cita_profesional.cargo_id')
       .select('gestion.id', 'id')
       .addSelect(`to_char(gestion.created_at, 'YYYY-MM-DD"T"HH24:MI:SS')`, 'created_at')
@@ -61,6 +56,7 @@ export class SolicitudesGestionesUseCase {
       .addSelect('gestion.medio', 'medio')
       .addSelect('gestion.agendo_cita', 'agendo_cita')
       .addSelect('cita.id', 'cita_id')
+      .addSelect('cita.gestion_id = gestion.id', 'cita_es_origen')
       .addSelect(`to_char(cita.fecha, 'YYYY-MM-DD"T"HH24:MI:SS')`, 'cita_fecha')
       .addSelect('cita.activo', 'cita_activa')
       .addSelect('cita.prioridad_id', 'cita_prioridad_id')
@@ -69,7 +65,7 @@ export class SolicitudesGestionesUseCase {
       .addSelect(`to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS')`, 'cita_fecha_fin')
       .addSelect('cita.profesional_id', 'cita_profesional_id')
       .addSelect(`cita_cargo.descripcion || ' - ' || cita_usuario.nombre`, 'cita_profesional')
-      .addSelect('cita.id_estado', 'cita_estado_id')
+      .addSelect('cita.estado_id', 'cita_estado_id')
       .addSelect('cita_estado.descripcion', 'cita_estado')
       .addSelect('cita.observaciones', 'cita_observaciones')
       .addSelect('cita.reprogramada', 'cita_reprogramada')
@@ -93,7 +89,7 @@ export class SolicitudesGestionesUseCase {
         throw new NotFoundException('La solicitud no existe.');
       }
       const periodo = await manager.findOne(PeriodoEntity, {
-        where: { is_actual: true, activo: true },
+        where: { es_actual: true, activo: true },
         lock: { mode: 'pessimistic_read' },
       });
       if (!periodo) throw new BadRequestException('No existe un período actual activo para registrar la gestión.');
@@ -112,7 +108,7 @@ export class SolicitudesGestionesUseCase {
         RETURNING id
       `, [datos.tipo_id, datos.tipo_contacto_id, datos.resultado_id, datos.medio || null,
         datos.agendo_cita ?? false, solicitudId, datos.gestion, datos.activo ?? true, usuarioId, periodo.id]);
-      if (datos.cita) await this.citas.crear(manager, registros[0].id, periodo.id, datos.cita, usuarioId);
+      if (datos.cita) await this.citas.crear(manager, solicitudId, registros[0].id, periodo.id, datos.cita, usuarioId);
       return { id: registros[0].id, periodo: { id: periodo.id, descripcion: periodo.descripcion } };
     });
   }
@@ -124,7 +120,7 @@ export class SolicitudesGestionesUseCase {
       });
       if (!gestion) throw new NotFoundException('La gestión no existe en esta solicitud.');
       if (!gestion.activo) throw new BadRequestException('La gestión ya está desactivada.');
-      if (gestion.cita_id) await manager.query('UPDATE solicitudes_citas SET activo = FALSE WHERE id = $1 AND activo = TRUE', [gestion.cita_id]);
+      if (gestion.cita_id) await manager.query('UPDATE solicitudes_citas SET activo = FALSE WHERE id = $1 AND gestion_id = $2 AND activo = TRUE', [gestion.cita_id, gestionId]);
       await manager.update(SolicitudGestionEntity, { id: gestionId }, { activo: false });
     });
   }

@@ -5,8 +5,8 @@ import { RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
 import { LogEntity } from '../infrastructure/db/entities/log.entity';
 
 export type AuditoriaResumen = Pick<LogEntity,
-  'id' | 'user_id' | 'method' | 'path' | 'status_code' | 'ip_address' | 'created_at'
-> & { usuario: string | null };
+  'id' | 'method' | 'path' | 'status_code' | 'ip_address' | 'created_at'
+> & { user_id: number | null; usuario: string | null };
 export type AuditoriaDetalle = AuditoriaResumen & Pick<LogEntity, 'user_agent' | 'request_body' | 'response_body' | 'error_body'>;
 
 @Injectable()
@@ -33,7 +33,7 @@ export class AuditoriaUseCase {
     return this.logs.createQueryBuilder('log')
       .leftJoin('log.usuario', 'usuario')
       .select('log.id', 'id')
-      .addSelect('log.user_id', 'user_id')
+      .addSelect('log.usuario_id', 'user_id')
       .addSelect('usuario.usuario', 'usuario')
       .addSelect('log.method', 'method')
       .addSelect('log.path', 'path')

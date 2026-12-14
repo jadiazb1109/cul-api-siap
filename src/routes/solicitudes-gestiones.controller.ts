@@ -6,7 +6,7 @@ import { SolicitudesCitasUseCase } from '../application/solicitudes-citas.use-ca
 import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
 import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { CrearSolicitudGestionDto, SolicitudGestionDetalleIdDto, SolicitudGestionIdDto } from './dto/solicitud-gestion.dto';
-import { ActualizarCitaDto, CitaIdDto, DisponibilidadCitaDto } from './dto/solicitud-cita.dto';
+import { ActualizarCitaDto, CitaIdDto, DisponibilidadCitaDto, HorarioCitaDto } from './dto/solicitud-cita.dto';
 
 @ApiTags('Gestiones de solicitudes')
 @ApiBearerAuth('bearer')
@@ -67,6 +67,13 @@ export class SolicitudesGestionesController {
   @ApiOkResponse({ description: 'Período actual activo, o null si no existe' })
   periodoActual() {
     return this.gestiones.periodoActual();
+  }
+
+  @Get(':solicitudId/gestiones/citas/disponibilidad')
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_gestiones:adicionar', requiere_configuracion: true })
+  @ApiOperation({ summary: 'Consultar cruces de citas activas de una solicitud' })
+  disponibilidadSolicitud(@Param() params: SolicitudGestionIdDto, @Query() datos: HorarioCitaDto) {
+    return this.citas.disponibilidadSolicitud(params.solicitudId, datos);
   }
 
   @Get(':solicitudId/gestiones')

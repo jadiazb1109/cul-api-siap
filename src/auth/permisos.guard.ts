@@ -8,6 +8,7 @@ export interface PermisoRequerido {
   pagina_id: number;
   codigo: string;
   requiere_configuracion?: boolean;
+  solo_codigo?: boolean;
 }
 
 const PERMISOS_REQUERIDOS = 'siap:permisos-requeridos';
@@ -34,7 +35,8 @@ export class PermisosGuard implements CanActivate {
     const autorizado = requeridos.some(requerido => {
       if (!contexto.paginas_configuradas.includes(requerido.pagina_id)) return !requerido.requiere_configuracion;
       const codigoVer = requerido.codigo.split(':')[0] + ':ver';
-      return tiene(requerido.pagina_id, codigoVer) && tiene(requerido.pagina_id, requerido.codigo);
+      return (requerido.solo_codigo || tiene(requerido.pagina_id, codigoVer)) &&
+        tiene(requerido.pagina_id, requerido.codigo);
     });
     if (!autorizado) throw new ForbiddenException('No tiene permiso para realizar esta acción');
     return true;

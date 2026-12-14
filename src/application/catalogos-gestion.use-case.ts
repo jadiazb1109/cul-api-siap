@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, EntityTarget, Repository } from 'typeorm';
 import { RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
-import { CatalogoGestionEntity, ResultadoGestionEntity } from '../infrastructure/db/entities/catalogos-gestion.entity';
+import { CatalogoGestionEntity, ResultadoGestionEntity, TipoContactoEntity, TipoGestionEntity } from '../infrastructure/db/entities/catalogos-gestion.entity';
 import { CatalogoGestionDto, ResultadoGestionDto } from '../routes/dto/catalogos-gestion.dto';
 
 @Injectable()
@@ -10,6 +10,16 @@ export class CatalogosGestionUseCase {
 
   private repository<T extends CatalogoGestionEntity>(entity: EntityTarget<T>): Repository<T> {
     return this.dataSource.getRepository(entity);
+  }
+
+  async opcionesGestion() {
+    const seleccionar = { id: true, descripcion: true } as const;
+    const [tipos, contactos, resultados] = await Promise.all([
+      this.dataSource.getRepository(TipoGestionEntity).find({ select: seleccionar, where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+      this.dataSource.getRepository(TipoContactoEntity).find({ select: seleccionar, where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+      this.dataSource.getRepository(ResultadoGestionEntity).find({ select: seleccionar, where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' } }),
+    ]);
+    return { tipos, contactos, resultados };
   }
 
   listar<T extends CatalogoGestionEntity>(entity: EntityTarget<T>, activos = false): Promise<T[]> {
