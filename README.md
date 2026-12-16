@@ -108,6 +108,12 @@ con los permisos `estados_expediente:ver`, `:adicionar`, `:modificar`,
 La API permite listar, consultar, crear y modificar; la baja es mediante
 `activo`. La migración crea la tabla vacía `m_estados_expediente`.
 
+La migración de pruebas psicológicas crea las tablas vacías
+`m_psi_tipos_pregunta`, `psi_pruebas`, `psi_pruebas_preguntas` y
+`psi_pruebas_preguntas_respuestas`, con las relaciones entre ellas.
+Los campos `activo` usan `BOOLEAN`; solo el de tipos de pregunta tiene
+valor predeterminado `TRUE`.
+
 Expedientes usa la página 12 y el prefijo `expedientes`, con permisos
 `ver`, `adicionar`, `modificar`, `consultar` y `exportar`. Las acciones de
 citas, documentos y gestiones usan respectivamente los prefijos
