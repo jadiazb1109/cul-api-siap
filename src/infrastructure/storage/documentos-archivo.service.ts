@@ -18,7 +18,6 @@ const formatos: Record<string, { firma: string; mime: string }> = {
   '.docx': { firma: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' },
 };
 
-type TipoDocumento = 'solicitudes' | 'expedientes';
 type ArchivoGuardado = { ruta: string; nombre_cargado: string; nombre_generado: string };
 
 @Injectable()
@@ -26,7 +25,7 @@ export class DocumentosArchivoService {
   private readonly logger = new Logger(DocumentosArchivoService.name);
   private readonly raiz = path.resolve(process.env.DOCUMENTOS_DIR || path.join(process.cwd(), 'documentos'));
 
-  async guardar(tipo: TipoDocumento, id: number, archivo?: Express.Multer.File): Promise<ArchivoGuardado> {
+  async guardar(archivo?: Express.Multer.File): Promise<ArchivoGuardado> {
     if (!archivo || !archivo.size || !archivo.buffer) throw new BadRequestException('Seleccione un archivo.');
     const nombre = path.basename(archivo.originalname.replace(/\\/g, '/'));
     if (!nombre || nombre.length > 500 || /[\x00-\x1f\x7f]/.test(nombre)) throw new BadRequestException('El nombre del archivo no es válido.');
@@ -38,32 +37,38 @@ export class DocumentosArchivoService {
       throw new BadRequestException('Solo se aceptan PDF, imágenes JPG, PNG, GIF o WEBP y documentos Word DOC o DOCX válidos.');
     }
     const generado = randomUUID() + extension;
-    const directorio = path.join(this.raiz, tipo, String(id));
-    await fs.mkdir(directorio, { recursive: true, mode: 0o700 });
-    await fs.writeFile(path.join(directorio, generado), archivo.buffer, { flag: 'wx', mode: 0o600 });
-    return { ruta: path.posix.join(tipo, String(id), generado), nombre_cargado: nombre, nombre_generado: generado };
+    await fs.mkdir(this.raiz, { recursive: true, mode: 0o700 });
+    await fs.writeFile(path.join(this.raiz, generado), archivo.buffer, { flag: 'wx', mode: 0o600 });
+    return { ruta: generado, nombre_cargado: nombre, nombre_generado: generado };
   }
 
-  async retirar(tipo: TipoDocumento, id: number, archivo: ArchivoGuardado): Promise<void> {
+  async retirar(archivo: ArchivoGuardado): Promise<void> {
     try {
-      await fs.unlink(path.join(this.raiz, tipo, String(id), archivo.nombre_generado));
+      await fs.unlink(path.join(this.raiz, archivo.nombre_generado));
     } catch (error) {
       this.logger.error(`No se pudo retirar el archivo ${archivo.nombre_generado} tras fallar el registro.`, error instanceof Error ? error.stack : String(error));
     }
   }
 
-  async leer(tipo: TipoDocumento, id: number, documento: ArchivoGuardado) {
+  async leer(documento: ArchivoGuardado) {
     const extension = path.extname(documento.nombre_generado).toLowerCase();
     const formato = formatos[extension];
-    const rutaActual = path.posix.join(tipo, String(id), documento.nombre_generado);
-    const rutaAnterior = path.posix.join(String(id), documento.nombre_generado);
+    const partes = typeof documento.ruta === 'string' ? documento.ruta.split('/') : [];
     if (!formato || !/^[0-9a-f-]{36}\.[a-z]+$/i.test(documento.nombre_generado) ||
-        (documento.ruta !== rutaActual && !(tipo === 'solicitudes' && documento.ruta === rutaAnterior))) {
+        partes.length === 0 || partes[partes.length - 1] !== documento.nombre_generado ||
+        partes.some(parte => !parte || parte === '.' || parte === '..' || /[\\\x00-\x1f\x7f]/.test(parte))) {
       this.logger.error('Ruta inválida del documento.');
       throw new InternalServerErrorException('No fue posible acceder al documento.');
     }
     try {
-      return { contenido: await fs.readFile(path.join(this.raiz, ...documento.ruta.split('/'))), mime: formato.mime, nombre: documento.nombre_cargado };
+      const raizReal = await fs.realpath(this.raiz);
+      const rutaReal = await fs.realpath(path.join(raizReal, ...partes));
+      const relativa = path.relative(raizReal, rutaReal);
+      if (!relativa || relativa === '..' || relativa.startsWith(`..${path.sep}`) || path.isAbsolute(relativa)) {
+        this.logger.error('La ruta del documento está fuera del directorio permitido.');
+        throw new InternalServerErrorException('No fue posible acceder al documento.');
+      }
+      return { contenido: await fs.readFile(rutaReal), mime: formato.mime, nombre: documento.nombre_cargado };
     } catch (error) {
       this.logger.error('No fue posible leer el documento.', error instanceof Error ? error.stack : String(error));
       throw new InternalServerErrorException('No fue posible acceder al archivo del documento.');

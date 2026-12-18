@@ -48,7 +48,7 @@ export class SolicitudesCitasUseCase {
       FROM solicitudes_citas cita
       JOIN profesionales profesional ON profesional.id = cita.profesional_id
       JOIN solicitudes_gestiones gestion ON gestion.id = cita.gestion_id
-      JOIN solicitudes_asesoria solicitud ON solicitud.id = gestion.solicitud_id
+      JOIN solicitudes_asesorias solicitud ON solicitud.id = gestion.solicitud_id
       LEFT JOIN m_tipos_identificacion identificacion ON identificacion.id = solicitud.tipo_identificacion_id
       JOIN m_periodos periodo ON periodo.id = cita.periodo_id
       JOIN m_prioridades prioridad ON prioridad.id = cita.prioridad_id
@@ -156,7 +156,7 @@ export class SolicitudesCitasUseCase {
 
   private async validarDisponibilidadSolicitud(manager: EntityManager, solicitudId: number, datos: HorarioCitaDto, citaId: number | null = null): Promise<void> {
     const solicitudes: { id: number }[] = await manager.query(
-      'SELECT id FROM solicitudes_asesoria WHERE id = $1 FOR NO KEY UPDATE', [solicitudId],
+      'SELECT id FROM solicitudes_asesorias WHERE id = $1 FOR NO KEY UPDATE', [solicitudId],
     );
     if (!solicitudes.length) throw new NotFoundException('La solicitud no existe.');
     const cruces = await this.buscarCruces(manager, solicitudId, datos, citaId);
@@ -207,7 +207,7 @@ export class SolicitudesCitasUseCase {
           to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin, cita.activo, cita.reprogramada, cita.observaciones
         FROM solicitudes_citas cita
         JOIN solicitudes_gestiones gestion ON gestion.id = cita.gestion_id
-        JOIN solicitudes_asesoria solicitud ON solicitud.id = gestion.solicitud_id
+        JOIN solicitudes_asesorias solicitud ON solicitud.id = gestion.solicitud_id
         JOIN profesionales profesional ON profesional.id = cita.profesional_id
         WHERE cita.id = $1 AND ($3::boolean = FALSE OR solicitud.activo = TRUE) AND ($2::integer IS NULL OR
           (profesional.usuario_id = $2 AND profesional.activo = TRUE AND solicitud.activo = TRUE))
@@ -252,7 +252,7 @@ export class SolicitudesCitasUseCase {
         cita.reprogramada, cita.observaciones, solicitud.nombre_completo AS solicitante
       FROM solicitudes_citas cita
       JOIN solicitudes_gestiones gestion ON gestion.id = cita.gestion_id
-      JOIN solicitudes_asesoria solicitud ON solicitud.id = gestion.solicitud_id
+      JOIN solicitudes_asesorias solicitud ON solicitud.id = gestion.solicitud_id
       JOIN profesionales profesional ON profesional.id = cita.profesional_id
       JOIN usuarios usuario ON usuario.id = profesional.usuario_id
       JOIN m_cargos cargo ON cargo.id = profesional.cargo_id
@@ -273,7 +273,7 @@ export class SolicitudesCitasUseCase {
           SELECT cita.id, cita.gestion_id
           FROM solicitudes_citas cita
           JOIN solicitudes_gestiones origen ON origen.id = cita.gestion_id
-          JOIN solicitudes_asesoria solicitud ON solicitud.id = origen.solicitud_id
+          JOIN solicitudes_asesorias solicitud ON solicitud.id = origen.solicitud_id
           JOIN profesionales profesional ON profesional.id = cita.profesional_id
           WHERE cita.id = $1 AND cita.activo = TRUE AND solicitud.activo = TRUE
             AND ($2::integer IS NULL OR (profesional.usuario_id = $2 AND profesional.activo = TRUE))
@@ -334,14 +334,14 @@ export class SolicitudesCitasUseCase {
       AND cita.activo = TRUE AND EXISTS (
         SELECT 1 FROM profesionales profesional
         JOIN solicitudes_gestiones gestion ON gestion.id = cita.gestion_id
-        JOIN solicitudes_asesoria solicitud ON solicitud.id = gestion.solicitud_id
+        JOIN solicitudes_asesorias solicitud ON solicitud.id = gestion.solicitud_id
         WHERE profesional.id = cita.profesional_id AND profesional.usuario_id = $2
           AND profesional.activo = TRUE AND solicitud.activo = TRUE
       )
     ` : soloActiva ? `
       AND cita.activo = TRUE AND EXISTS (
         SELECT 1 FROM solicitudes_gestiones gestion
-        JOIN solicitudes_asesoria solicitud ON solicitud.id = gestion.solicitud_id
+        JOIN solicitudes_asesorias solicitud ON solicitud.id = gestion.solicitud_id
         WHERE gestion.id = cita.gestion_id AND solicitud.activo = TRUE
       )
     ` : '';

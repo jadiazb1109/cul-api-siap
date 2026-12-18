@@ -3,6 +3,8 @@ import * as nodemailer from 'nodemailer';
 import { crearCorreoBienvenida, crearCorreoRestablecimiento } from './bienvenida.template';
 import { crearCorreoRecuperacion } from './recuperacion.template';
 import { CorreoSolicitudAsesoria, crearCorreoSolicitudAsesoria } from './solicitud-asesoria.template';
+import { crearCorreoTestPendiente } from './test-pendiente.template';
+import { obtenerOrigenApp } from '../../common/app-url';
 
 function configuracion(nombre: string): string {
   const valor = process.env[nombre];
@@ -13,11 +15,13 @@ function configuracion(nombre: string): string {
 @Injectable()
 export class CorreoService {
   async enviarBienvenida(destinatario: string, nombre: string, usuario: string, clave: string): Promise<void> {
-    await this.enviar(destinatario, 'Bienvenido a SIAP', crearCorreoBienvenida(nombre, usuario, clave));
+    const enlace = `${obtenerOrigenApp()}/siap/login`;
+    await this.enviar(destinatario, 'Bienvenido a SIAP', crearCorreoBienvenida(nombre, usuario, clave, enlace));
   }
 
   async enviarRestablecimiento(destinatario: string, nombre: string, usuario: string, clave: string): Promise<void> {
-    await this.enviar(destinatario, 'Contraseña restablecida - SIAP', crearCorreoRestablecimiento(nombre, usuario, clave));
+    const enlace = `${obtenerOrigenApp()}/siap/login`;
+    await this.enviar(destinatario, 'Contraseña restablecida - SIAP', crearCorreoRestablecimiento(nombre, usuario, clave, enlace));
   }
 
   async enviarCodigoRecuperacion(destinatario: string, codigo: string): Promise<void> {
@@ -27,6 +31,11 @@ export class CorreoService {
   async enviarConfirmacionSolicitud(destinatario: string, datos: CorreoSolicitudAsesoria): Promise<void> {
     const tipo = datos.tipo.replace(/[\r\n]/g, ' ');
     await this.enviar(destinatario, `[${tipo}] Confirmación de la solicitud # ${datos.id}`, crearCorreoSolicitudAsesoria(datos));
+  }
+
+  async enviarTestPendiente(destinatario: string, solicitante: string, prueba: string, enlace: string): Promise<void> {
+    await this.enviar(destinatario, `${prueba.replace(/[\r\n]/g, ' ')} pendiente por aplicar - SIAP`,
+      crearCorreoTestPendiente(solicitante, prueba, enlace));
   }
 
   private async enviar(destinatario: string, asunto: string, contenido: { html: string; text: string }): Promise<void> {

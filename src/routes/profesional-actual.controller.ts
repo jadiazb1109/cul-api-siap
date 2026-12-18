@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { Request } from 'express';
 import { ProfesionalActualUseCase } from '../application/profesional-actual.use-case';
@@ -7,6 +7,8 @@ import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
 import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { CitaIdDto, GestionarCitaDto } from './dto/solicitud-cita.dto';
 import { ExpedientesCitasUseCase } from '../application/expedientes-citas.use-case';
+import { EnviarTestSolicitudDto, GuardarTestSolicitudDto, OpcionTestSolicitudDto, ResultadoPruebaSolicitudDto, SolicitudAsesoriaIdDto } from './dto/solicitud-asesoria.dto';
+import { ApiDesactivarPruebaSolicitud, ApiDetalleTestSolicitud, ApiEnviarTestSolicitud, ApiGuardarTestSolicitud, ApiOpcionesTestSolicitud, ApiPruebasRealizadas, ApiRespuestasPruebaSolicitud, ApiResultadoPruebaSolicitud } from '../swagger/solicitudes-asesoria.swagger';
 
 @Controller('admin/profesional')
 @ApiTags('Profesional autenticado')
@@ -21,6 +23,78 @@ export class ProfesionalActualController {
   @ApiOperation({ summary: 'Listar solicitudes activas asignadas al profesional autenticado' })
   solicitudes(@Req() request: Request & { usuario: JwtPayload }) {
     return this.profesional.listarSolicitudes(request.usuario.sub);
+  }
+
+  @Get('solicitudes/:id/test')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_test:ver', requiere_configuracion: true })
+  @ApiPruebasRealizadas()
+  pruebasSolicitud(@Param() params: SolicitudAsesoriaIdDto, @Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.pruebasSolicitud(request.usuario.sub, params.id);
+  }
+
+  @Get('solicitudes/:id/test/opciones')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_test:adicionar', requiere_configuracion: true })
+  @ApiOpcionesTestSolicitud()
+  opcionesTestSolicitud(@Param() params: SolicitudAsesoriaIdDto, @Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.opcionesTestSolicitud(request.usuario.sub, params.id);
+  }
+
+  @Get('solicitudes/:id/test/opciones/:pruebaId')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_test:adicionar', requiere_configuracion: true })
+  @ApiDetalleTestSolicitud()
+  pruebaParaSolicitud(@Param() params: OpcionTestSolicitudDto, @Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.pruebaParaSolicitud(request.usuario.sub, params.id, params.pruebaId);
+  }
+
+  @Post('solicitudes/:id/test')
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_test:adicionar', requiere_configuracion: true })
+  @ApiGuardarTestSolicitud()
+  guardarTestSolicitud(@Param() params: SolicitudAsesoriaIdDto, @Body() datos: GuardarTestSolicitudDto,
+    @Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.guardarTestSolicitud(request.usuario.sub, params.id, datos.prueba_id, datos.respuestas);
+  }
+
+  @Post('solicitudes/:id/test/enviar-correo')
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_test:adicionar', requiere_configuracion: true })
+  @ApiEnviarTestSolicitud()
+  enviarTestSolicitud(@Param() params: SolicitudAsesoriaIdDto, @Body() datos: EnviarTestSolicitudDto,
+    @Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.enviarTestSolicitud(request.usuario.sub, params.id, datos.prueba_id, datos.correo, request.headers.origin);
+  }
+
+  @Get('solicitudes/:id/test/:respuestaId')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_test:consultar_resultados', requiere_configuracion: true })
+  @ApiResultadoPruebaSolicitud()
+  resultadoSolicitud(@Param() params: ResultadoPruebaSolicitudDto, @Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.resultadoSolicitud(request.usuario.sub, params.id, params.respuestaId);
+  }
+
+  @Get('solicitudes/:id/test/:respuestaId/respuestas')
+  @Header('Cache-Control', 'no-store')
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_test:consultar', requiere_configuracion: true })
+  @ApiRespuestasPruebaSolicitud()
+  respuestasSolicitud(@Param() params: ResultadoPruebaSolicitudDto, @Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.respuestasSolicitud(request.usuario.sub, params.id, params.respuestaId);
+  }
+
+  @Delete('solicitudes/:id/test/:respuestaId')
+  @HttpCode(204)
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_test:eliminar', requiere_configuracion: true })
+  @ApiDesactivarPruebaSolicitud()
+  eliminarTestSolicitud(@Param() params: ResultadoPruebaSolicitudDto, @Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.eliminarTestSolicitud(request.usuario.sub, params.id, params.respuestaId);
   }
 
   @Get('citas')

@@ -22,6 +22,11 @@ import { CorreoService } from '../infrastructure/mail/correo.service';
 import { ActualizarSolicitudAsesoriaDto, CrearSolicitudAsesoriaDto } from '../routes/dto/solicitud-asesoria.dto';
 import { GuardarExpedienteDto } from '../routes/dto/expediente.dto';
 import { ExpedientesUseCase } from './expedientes.use-case';
+import { consultarPruebaSolicitud, guardarRespuestasPrueba, guardarTestSolicitud, listarOpcionesTestSolicitud, RespuestaPrueba } from './prueba-solicitud';
+import { consultarInvitacionTest, enviarInvitacionTest, responderInvitacionTest } from './invitacion-test';
+import { consultarRespuestasPrueba, consultarResultadoPrueba, desactivarPruebaSolicitud, listarPruebasRealizadas } from './resultados-pruebas';
+
+const PRUEBA_SOLICITUD_VOLUNTARIA_ID = 1;
 
 export interface SolicitudAsesoriaVista extends Omit<SolicitudAsesoriaEntity, 'fecha'> {
   fecha: string;
@@ -37,6 +42,8 @@ export interface SolicitudAsesoriaVista extends Omit<SolicitudAsesoriaEntity, 'f
   programa: string | null;
   departamento: string | null;
   tipo_identificacion: string | null;
+  pruebas: (string | null)[];
+  pruebas_realizadas: { id: number; nombre: string | null; periodo: string; fecha: string; usuario: string | null; realizada: boolean; activo: boolean }[];
 }
 
 export interface HistorialEstadoSolicitud {
@@ -59,6 +66,10 @@ export class SolicitudesAsesoriaUseCase {
     private readonly correo: CorreoService,
     private readonly expedientes: ExpedientesUseCase,
   ) {}
+
+  async pruebaPublica(pruebaId: number) {
+    return consultarPruebaSolicitud(this.solicitudes.manager, pruebaId);
+  }
 
   async crear(datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean }> {
     const resultado = await this.solicitudes.manager.transaction(async manager => {
@@ -107,9 +118,16 @@ export class SolicitudesAsesoriaUseCase {
       if (esVoluntaria && datos.acepta_consentimiento !== true) {
         throw new DatosInvalidosError('Debe aceptar el acuerdo de consentimiento');
       }
+      if (esVoluntaria && !datos.prueba_respuestas?.length) {
+        throw new DatosInvalidosError('Debe completar la prueba para enviar la solicitud voluntaria.');
+      }
+      if (!esVoluntaria && datos.prueba_respuestas !== undefined) {
+        throw new DatosInvalidosError('La prueba solo se permite para solicitudes voluntarias.');
+      }
 
+      const { prueba_respuestas, ...datosSolicitud } = datos;
       const solicitud = manager.create(SolicitudAsesoriaEntity, {
-        ...datos,
+        ...datosSolicitud,
         periodo_id: periodo.id,
         prioridad_id: null,
         profesional_id: null,
@@ -117,6 +135,9 @@ export class SolicitudesAsesoriaUseCase {
         activo: true,
       });
       const guardada = await manager.save(solicitud);
+      if (esVoluntaria && prueba_respuestas) {
+        await guardarRespuestasPrueba(manager, PRUEBA_SOLICITUD_VOLUNTARIA_ID, guardada.id, periodo.id, prueba_respuestas);
+      }
       return {
         id: guardada.id,
         destinatario,
@@ -143,6 +164,52 @@ export class SolicitudesAsesoriaUseCase {
 
   async listar(): Promise<SolicitudAsesoriaVista[]> {
     return this.consultar();
+  }
+
+  async pruebasRealizadas(id: number) {
+    return listarPruebasRealizadas(this.solicitudes.manager, id);
+  }
+
+  async opcionesTest(id: number) {
+    return listarOpcionesTestSolicitud(this.solicitudes.manager, id);
+  }
+
+  async pruebaParaSolicitud(id: number, pruebaId: number) {
+    await listarOpcionesTestSolicitud(this.solicitudes.manager, id);
+    return this.pruebaPublica(pruebaId);
+  }
+
+  async guardarTest(id: number, pruebaId: number, respuestas: RespuestaPrueba[], usuarioId: number) {
+    const respuestaId = await this.solicitudes.manager.transaction(manager =>
+      guardarTestSolicitud(manager, id, pruebaId, respuestas, usuarioId));
+    return { id: respuestaId };
+  }
+
+  enviarTest(id: number, pruebaId: number, usuarioId: number, correo: string, origen: string | undefined) {
+    return this.solicitudes.manager.transaction(manager =>
+      enviarInvitacionTest(manager, this.correo, id, pruebaId, usuarioId, correo, origen));
+  }
+
+  consultarInvitacionTest(token: string) {
+    return consultarInvitacionTest(this.solicitudes.manager, token);
+  }
+
+  responderInvitacionTest(token: string, respuestas: RespuestaPrueba[]) {
+    return this.solicitudes.manager.transaction(manager => responderInvitacionTest(manager, token, respuestas));
+  }
+
+  async resultadoPrueba(id: number, respuestaId: number) {
+    return this.solicitudes.manager.transaction('REPEATABLE READ', manager =>
+      consultarResultadoPrueba(manager, id, respuestaId));
+  }
+
+  async respuestasPrueba(id: number, respuestaId: number) {
+    return this.solicitudes.manager.transaction('REPEATABLE READ', manager =>
+      consultarRespuestasPrueba(manager, id, respuestaId));
+  }
+
+  async eliminarPrueba(id: number, respuestaId: number): Promise<void> {
+    await this.solicitudes.manager.transaction(manager => desactivarPruebaSolicitud(manager, id, respuestaId));
   }
 
   async listarProfesional(usuarioId: number): Promise<SolicitudAsesoriaVista[]> {
@@ -177,7 +244,7 @@ export class SolicitudesAsesoriaUseCase {
     const registros: { id: number | null; numero_identificacion: string | null; nombre_completo: string | null; tipo_identificacion: string | null }[] =
       await this.solicitudes.manager.query(`
         SELECT e.id, e.numero_identificacion, e.nombre_completo, tipo.abreviatura AS tipo_identificacion
-        FROM solicitudes_asesoria solicitud
+        FROM solicitudes_asesorias solicitud
         LEFT JOIN expedientes e ON e.id = solicitud.expediente_id
         LEFT JOIN m_tipos_identificacion tipo ON tipo.id = e.tipo_identificacion_id
         WHERE solicitud.id = $1
@@ -340,6 +407,32 @@ export class SolicitudesAsesoriaUseCase {
       .leftJoin(ProgramaEntity, 'programa', 'programa.id = solicitud.programa_id')
       .leftJoin(DepartamentoEntity, 'departamento', 'departamento.id = solicitud.departamento_id')
       .leftJoin(TipoIdentificacionEntity, 'identificacion', 'identificacion.id = solicitud.tipo_identificacion_id')
+      .leftJoin(`(
+        SELECT respuesta.solicitud_id, array_agg(prueba.nombre ORDER BY prueba.nombre, prueba.id) AS nombres
+        FROM (
+          SELECT DISTINCT enlace.solicitud_id, registro.prueba_id
+          FROM solicitudes_psi_respuestas_pruebas enlace
+          INNER JOIN psi_respuestas_pruebas registro ON registro.id = enlace.respuesta_id
+          WHERE registro.activo = TRUE
+        ) respuesta
+        INNER JOIN psi_pruebas prueba ON prueba.id = respuesta.prueba_id AND prueba.activo = TRUE
+        GROUP BY respuesta.solicitud_id
+      )`, 'tests', 'tests.solicitud_id = solicitud.id')
+      .leftJoin(`(
+        SELECT enlace.solicitud_id, json_agg(
+          json_build_object('id', registro.id, 'activo', registro.activo, 'nombre', prueba.nombre, 'periodo', periodo.descripcion, 'usuario', creador.usuario,
+            'realizada', EXISTS (SELECT 1 FROM psi_respuestas_pruebas_preguntas detalle WHERE detalle.respuesta_prueba_id = registro.id),
+            'fecha', to_char(registro.fecha, 'YYYY-MM-DD HH24:MI'))
+          ORDER BY registro.fecha DESC, registro.id DESC
+        ) AS realizadas
+        FROM solicitudes_psi_respuestas_pruebas enlace
+        INNER JOIN psi_respuestas_pruebas registro ON registro.id = enlace.respuesta_id
+        INNER JOIN psi_pruebas prueba ON prueba.id = registro.prueba_id
+        INNER JOIN m_periodos periodo ON periodo.id = registro.periodo_id
+        LEFT JOIN usuarios creador ON creador.id = registro.usuario_id
+        WHERE registro.activo = TRUE AND prueba.activo = TRUE
+        GROUP BY enlace.solicitud_id
+      )`, 'tests_realizados', 'tests_realizados.solicitud_id = solicitud.id')
       .addSelect(`to_char(solicitud.fecha, 'YYYY-MM-DD"T"HH24:MI:SS.MS')`, 'fecha_local')
       .addSelect('periodo.descripcion', 'periodo_nombre')
       .addSelect('prioridad.descripcion', 'prioridad_nombre')
@@ -353,6 +446,8 @@ export class SolicitudesAsesoriaUseCase {
       .addSelect('programa.descripcion', 'programa_nombre')
       .addSelect('departamento.descripcion', 'departamento_nombre')
       .addSelect('identificacion.descripcion', 'identificacion_nombre')
+      .addSelect('COALESCE(tests.nombres, ARRAY[]::varchar[])', 'pruebas_nombres')
+      .addSelect("COALESCE(tests_realizados.realizadas, '[]'::json)", 'pruebas_realizadas')
       .orderBy('solicitud.fecha', 'DESC')
       .addOrderBy('solicitud.id', 'DESC');
     if (id !== undefined) query.where('solicitud.id = :id', { id });
@@ -376,6 +471,8 @@ export class SolicitudesAsesoriaUseCase {
       programa_nombre: string | null;
       departamento_nombre: string | null;
       identificacion_nombre: string | null;
+      pruebas_nombres: (string | null)[];
+      pruebas_realizadas: SolicitudAsesoriaVista['pruebas_realizadas'];
     }>();
     return entities.map((solicitud, index) => ({
       ...solicitud,
@@ -392,6 +489,8 @@ export class SolicitudesAsesoriaUseCase {
       programa: raw[index].programa_nombre,
       departamento: raw[index].departamento_nombre,
       tipo_identificacion: raw[index].identificacion_nombre,
+      pruebas: raw[index].pruebas_nombres,
+      pruebas_realizadas: raw[index].pruebas_realizadas,
     }));
   }
 

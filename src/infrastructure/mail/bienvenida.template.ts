@@ -1,6 +1,6 @@
 import { escaparHtml } from './html';
 
-function crearCorreoAcceso(nombre: string, usuario: string, clave: string, restablecida: boolean): { html: string; text: string } {
+function crearCorreoAcceso(nombre: string, usuario: string, clave: string, enlace: string, restablecida: boolean): { html: string; text: string } {
   const nombreHtml = escaparHtml(nombre);
   const usuarioHtml = escaparHtml(usuario);
   const claveHtml = escaparHtml(clave);
@@ -9,7 +9,7 @@ function crearCorreoAcceso(nombre: string, usuario: string, clave: string, resta
     ? 'Tu contraseña ha sido restablecida. Estos son tus nuevos datos para ingresar al Sistema Integral de Asesoría Psicológica:'
     : 'Tu cuenta ha sido creada. Estos son tus datos para ingresar al Sistema Integral de Asesoría Psicológica:';
   return {
-    text: `Hola, ${nombre}.\n\n${introduccion}\n\nUsuario: ${usuario}\nContraseña: ${clave}\n\nConserva estos datos en un lugar seguro y no los compartas.\n\nDespués de iniciar sesión, cambia tu contraseña.\n\nBienestar Universitario`,
+    text: `Hola, ${nombre}.\n\n${introduccion}\n\nUsuario: ${usuario}\nContraseña: ${clave}\n\nIniciar sesión: ${enlace}\n\nConserva estos datos en un lugar seguro y no los compartas.\n\nDespués de iniciar sesión, cambia tu contraseña.\n\nBienestar Universitario`,
     html: `<!doctype html>
 <html lang="es">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${titulo}</title></head>
@@ -28,6 +28,7 @@ function crearCorreoAcceso(nombre: string, usuario: string, clave: string, resta
         <tr><td style="padding:0 20px 8px;font-size:13px;color:#527087">CONTRASEÑA</td></tr>
         <tr><td style="padding:0 20px 20px;font-size:18px;font-weight:bold;word-break:break-all">${claveHtml}</td></tr>
       </table>
+      <p style="line-height:1.6;margin:24px 0 0"><a href="${escaparHtml(enlace)}" style="color:#174d78;font-weight:bold">Iniciar sesión</a></p>
       <p style="line-height:1.6;margin:24px 0 0;color:#52677b;font-size:14px">Conserva estos datos en un lugar seguro y no los compartas.</p>
       <p style="line-height:1.6;margin:12px 0 0;color:#52677b;font-size:14px">Después de iniciar sesión, cambia tu contraseña.</p>
     </td></tr>
@@ -38,10 +39,10 @@ function crearCorreoAcceso(nombre: string, usuario: string, clave: string, resta
   };
 }
 
-export function crearCorreoBienvenida(nombre: string, usuario: string, clave: string): { html: string; text: string } {
-  return crearCorreoAcceso(nombre, usuario, clave, false);
+export function crearCorreoBienvenida(nombre: string, usuario: string, clave: string, enlace: string): { html: string; text: string } {
+  return crearCorreoAcceso(nombre, usuario, clave, enlace, false);
 }
 
-export function crearCorreoRestablecimiento(nombre: string, usuario: string, clave: string): { html: string; text: string } {
-  return crearCorreoAcceso(nombre, usuario, clave, true);
+export function crearCorreoRestablecimiento(nombre: string, usuario: string, clave: string, enlace: string): { html: string; text: string } {
+  return crearCorreoAcceso(nombre, usuario, clave, enlace, true);
 }
