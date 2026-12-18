@@ -108,6 +108,59 @@ con los permisos `estados_expediente:ver`, `:adicionar`, `:modificar`,
 La API permite listar, consultar, crear y modificar; la baja es mediante
 `activo`. La migración crea la tabla vacía `m_estados_expediente`.
 
+Notificaciones usa la página 27 y los permisos `notificaciones:ver`,
+`:asignar`, `:consultar`, `:modificar` y `:exportar`; cada acción requiere además `:ver`.
+Una migración agrega las notificaciones iniciales de solicitud por remisión,
+solicitud voluntaria, test pendiente, creación de usuario y restablecimiento
+de contraseña, con las plantillas HTML originales.
+`GET /api/admin/notificaciones` lista, `GET /:id` consulta,
+`GET /:id/configuracion` obtiene la plantilla y estado para modificar, y
+`PUT /:id` guarda `{ "plantilla": "...", "activo": true }`.
+`GET /:id/correos` carga los destinatarios para asignación. `PUT /:id/correos`
+recibe `{ "correos": ["persona@ejemplo.com"] }` y reemplaza la lista en una
+transacción; un arreglo vacío elimina todas las asignaciones. Los correos se
+validan y se guardan en mayúsculas sin duplicados y se envían como copias
+visibles (CC); todos los destinatarios pueden ver esas direcciones.
+Las plantillas de solicitud admiten `{{id}}`, `{{tipo_solicitud}}`,
+`{{poblacion}}`, `{{programa}}`, `{{departamento}}`, `{{nombre_completo}}`,
+`{{tipo_identificacion}}`, `{{numero_identificacion}}`, `{{correo}}`,
+`{{telefono}}` y `{{observaciones}}`. La remisión también admite
+`{{tipo_remision}}`, `{{tipo_remision_id}}`, `{{remitente_nombre}}`,
+`{{remitente_cargo}}`, `{{remitente_correo}}` y `{{remitente_telefono}}`.
+Los campos no informados se sustituyen por texto vacío. Las respuestas de
+pruebas psicológicas no están disponibles como variables. La migración
+reemplaza `{{nombre}}` por el nombre completo o del remitente, según el tipo.
+Si una plantilla personalizada usa otras variables retiradas, deben eliminarse
+antes de aplicar la migración.
+La lista completa se obtiene en `GET /:id/configuracion` y se muestra en el editor.
+La plantilla del test admite `{{solicitante}}`, `{{prueba}}` y `{{enlace}}`,
+que es obligatorio. Los valores se escapan para HTML. Las copias del test
+reciben el enlace personal completo y pueden usarlo.
+Una notificación inactiva omite el correo de confirmación de solicitud; en el
+test pendiente impide crearlo porque no podría entregarse el enlace.
+Las invitaciones nuevas registran el correo principal al que se enviaron y lo
+incluyen en la lista de test; las invitaciones anteriores y los test realizados
+sin invitación muestran el correo como no registrado.
+Las plantillas de usuario admiten `{{nombre}}`, `{{usuario}}`, `{{clave}}` y
+`{{enlace}}`. La creación requiere `{{usuario}}` y `{{clave}}`, y el
+restablecimiento requiere `{{clave}}`. Las copias reciben la contraseña
+temporal completa y pueden ingresar a la cuenta: asígnelas con precaución.
+Si la notificación de creación está inactiva no se crea el usuario; si la de
+restablecimiento está inactiva se conserva la contraseña anterior. Si falla el
+SMTP durante la creación, el usuario se conserva y se informa el fallo; en el
+restablecimiento se revierte el cambio.
+Si SMTP acepta el destinatario principal pero rechaza alguna copia, el envío
+principal se conserva y el rechazo se registra en el log. Para las notificaciones
+configuradas, el log indica cuántas copias aceptó SMTP sin mostrar direcciones;
+la aceptación no garantiza la entrega en el buzón. Los permisos se
+asignan inicialmente al rol Administrador.
+
+Al crear o actualizar solicitudes se recortan y convierten a mayúsculas el
+nombre, número de identificación, correo y teléfono del solicitante. En las
+remisiones se aplica lo mismo a los datos del remitente; al actualizar se
+normalizan sus valores existentes, aunque no sean editables. No se modifican
+solicitudes históricas que no se actualicen.
+
 Las migraciones de pruebas psicológicas crean las tablas
 `m_psi_tipos_pregunta`, `psi_pruebas`, `psi_pruebas_preguntas` y
 `psi_pruebas_preguntas_respuestas`, con las relaciones entre ellas.

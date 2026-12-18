@@ -43,7 +43,7 @@ export interface SolicitudAsesoriaVista extends Omit<SolicitudAsesoriaEntity, 'f
   departamento: string | null;
   tipo_identificacion: string | null;
   pruebas: (string | null)[];
-  pruebas_realizadas: { id: number; nombre: string | null; periodo: string; fecha: string; usuario: string | null; realizada: boolean; activo: boolean }[];
+  pruebas_realizadas: { id: number; nombre: string | null; periodo: string; fecha: string; usuario: string | null; realizada: boolean; activo: boolean; correo_destinatario: string | null }[];
 }
 
 export interface HistorialEstadoSolicitud {
@@ -71,7 +71,7 @@ export class SolicitudesAsesoriaUseCase {
     return consultarPruebaSolicitud(this.solicitudes.manager, pruebaId);
   }
 
-  async crear(datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean }> {
+  async crear(datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean; correo_desactivado?: boolean }> {
     const resultado = await this.solicitudes.manager.transaction(async manager => {
       const periodo = await manager.findOne(PeriodoEntity, {
         where: { es_actual: true, activo: true },
@@ -138,9 +138,14 @@ export class SolicitudesAsesoriaUseCase {
       if (esVoluntaria && prueba_respuestas) {
         await guardarRespuestasPrueba(manager, PRUEBA_SOLICITUD_VOLUNTARIA_ID, guardada.id, periodo.id, prueba_respuestas);
       }
+      const variables = esVoluntaria || esRemision
+        ? await this.variablesCorreoSolicitud(manager, guardada.id)
+        : {};
       return {
         id: guardada.id,
         destinatario,
+        esVoluntaria,
+        variables,
         plantilla: {
           id: guardada.id,
           tipo: tipo.descripcion,
@@ -151,8 +156,8 @@ export class SolicitudesAsesoriaUseCase {
       };
     });
     try {
-      await this.correo.enviarConfirmacionSolicitud(resultado.destinatario, resultado.plantilla);
-      return { id: resultado.id, correo_enviado: true };
+      const enviado = await this.correo.enviarConfirmacionSolicitud(resultado.destinatario, resultado.plantilla, resultado.esVoluntaria, resultado.variables);
+      return { id: resultado.id, correo_enviado: enviado, ...(!enviado ? { correo_desactivado: true } : {}) };
     } catch (error) {
       const codigo = error !== null && typeof error === 'object' && 'code' in error
         && typeof error.code === 'string' && /^[A-Z0-9_]{1,32}$/.test(error.code)
@@ -160,6 +165,30 @@ export class SolicitudesAsesoriaUseCase {
       this.logger.error(`No se pudo enviar el correo de confirmación de la solicitud #${resultado.id}${codigo}`);
       return { id: resultado.id, correo_enviado: false };
     }
+  }
+
+  private async variablesCorreoSolicitud(manager: EntityManager, id: number): Promise<Record<string, string>> {
+    const [solicitud]: Record<string, string>[] = await manager.query(`
+      SELECT s.id::text AS id, tipo.descripcion AS tipo_solicitud,
+        COALESCE(remision.descripcion, '') AS tipo_remision, COALESCE(s.tipo_remision_id::text, '') AS tipo_remision_id,
+        COALESCE(s.remitente_nombre, '') AS remitente_nombre, COALESCE(s.remitente_cargo, '') AS remitente_cargo,
+        COALESCE(s.remitente_correo, '') AS remitente_correo, COALESCE(s.remitente_telefono, '') AS remitente_telefono,
+        poblacion.descripcion AS poblacion,
+        COALESCE(programa.descripcion, '') AS programa, COALESCE(departamento.descripcion, '') AS departamento,
+        s.nombre_completo, COALESCE(identificacion.descripcion, '') AS tipo_identificacion,
+        COALESCE(s.numero_identificacion, '') AS numero_identificacion,
+        COALESCE(s.correo, '') AS correo, COALESCE(s.telefono, '') AS telefono, s.observaciones
+      FROM solicitudes_asesorias s
+      JOIN m_tipos_solicitud tipo ON tipo.id = s.tipo_solicitud_id
+      JOIN m_poblaciones poblacion ON poblacion.id = s.poblacion_id
+      LEFT JOIN m_tipos_remision remision ON remision.id = s.tipo_remision_id
+      LEFT JOIN m_programas programa ON programa.id = s.programa_id
+      LEFT JOIN m_departamentos departamento ON departamento.id = s.departamento_id
+      LEFT JOIN m_tipos_identificacion identificacion ON identificacion.id = s.tipo_identificacion_id
+      WHERE s.id = $1
+    `, [id]);
+    if (!solicitud) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada para el correo.');
+    return solicitud;
   }
 
   async listar(): Promise<SolicitudAsesoriaVista[]> {
@@ -348,6 +377,10 @@ export class SolicitudesAsesoriaUseCase {
       await manager.save(SolicitudAsesoriaEntity, {
         ...solicitud,
         ...datos,
+        remitente_nombre: solicitud.remitente_nombre?.trim().toUpperCase() ?? null,
+        remitente_cargo: solicitud.remitente_cargo?.trim().toUpperCase() ?? null,
+        remitente_correo: solicitud.remitente_correo?.trim().toUpperCase() ?? null,
+        remitente_telefono: solicitud.remitente_telefono?.trim().toUpperCase() ?? null,
         prioridad_id: datos.prioridad_id ?? null,
         motivo_id: datos.motivo_id === undefined ? solicitud.motivo_id : datos.motivo_id,
         motivo_descripcion: datos.motivo_descripcion === undefined ? solicitud.motivo_descripcion : datos.motivo_descripcion,
@@ -421,6 +454,7 @@ export class SolicitudesAsesoriaUseCase {
       .leftJoin(`(
         SELECT enlace.solicitud_id, json_agg(
           json_build_object('id', registro.id, 'activo', registro.activo, 'nombre', prueba.nombre, 'periodo', periodo.descripcion, 'usuario', creador.usuario,
+            'correo_destinatario', invitacion.correo_destinatario,
             'realizada', EXISTS (SELECT 1 FROM psi_respuestas_pruebas_preguntas detalle WHERE detalle.respuesta_prueba_id = registro.id),
             'fecha', to_char(registro.fecha, 'YYYY-MM-DD HH24:MI'))
           ORDER BY registro.fecha DESC, registro.id DESC
@@ -430,6 +464,7 @@ export class SolicitudesAsesoriaUseCase {
         INNER JOIN psi_pruebas prueba ON prueba.id = registro.prueba_id
         INNER JOIN m_periodos periodo ON periodo.id = registro.periodo_id
         LEFT JOIN usuarios creador ON creador.id = registro.usuario_id
+        LEFT JOIN psi_invitaciones_pruebas invitacion ON invitacion.solicitud_respuesta_id = enlace.id
         WHERE registro.activo = TRUE AND prueba.activo = TRUE
         GROUP BY enlace.solicitud_id
       )`, 'tests_realizados', 'tests_realizados.solicitud_id = solicitud.id')

@@ -37,7 +37,7 @@ export class GeneralController {
   @Post('solicitudes-asesoria')
   @Header('Cache-Control', 'no-store')
   @ApiCrearSolicitudAsesoria()
-  crearSolicitudAsesoria(@Body() datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean }> {
+  crearSolicitudAsesoria(@Body() datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean; correo_desactivado?: boolean }> {
     return this.solicitudesAsesoriaUseCase.crear(datos);
   }
 

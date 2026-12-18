@@ -3,6 +3,7 @@ import { ArrayMaxSize, ArrayMinSize, Equals, IsArray, IsBoolean, IsDefined, IsEm
 import { GuardarExpedienteDto } from './expediente.dto';
 
 const limpiar = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
+const mayusculas = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 class RespuestaPruebaDto {
   @IsInt() @Min(1) @Max(2147483647)
@@ -19,16 +20,16 @@ export class CrearSolicitudAsesoriaDto {
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   tipo_remision_id?: number | null;
 
-  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(150)
+  @Transform(mayusculas) @IsOptional() @IsString() @MinLength(1) @MaxLength(150)
   remitente_nombre?: string | null;
 
-  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(150)
+  @Transform(mayusculas) @IsOptional() @IsString() @MinLength(1) @MaxLength(150)
   remitente_cargo?: string | null;
 
-  @Transform(limpiar) @IsOptional() @IsEmail() @MaxLength(160)
+  @Transform(mayusculas) @IsOptional() @IsEmail() @MaxLength(160)
   remitente_correo?: string | null;
 
-  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(30)
+  @Transform(mayusculas) @IsOptional() @IsString() @MinLength(1) @MaxLength(30)
   remitente_telefono?: string | null;
 
   @IsInt() @Min(1) @Max(2147483647)
@@ -40,19 +41,19 @@ export class CrearSolicitudAsesoriaDto {
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   departamento_id?: number | null;
 
-  @Transform(limpiar) @IsString() @MinLength(1) @MaxLength(180)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(180)
   nombre_completo: string;
 
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   tipo_identificacion_id?: number | null;
 
-  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(40)
+  @Transform(mayusculas) @IsOptional() @IsString() @MinLength(1) @MaxLength(40)
   numero_identificacion?: string | null;
 
-  @Transform(limpiar) @IsOptional() @IsEmail() @MaxLength(160)
+  @Transform(mayusculas) @IsOptional() @IsEmail() @MaxLength(160)
   correo?: string | null;
 
-  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(30)
+  @Transform(mayusculas) @IsOptional() @IsString() @MinLength(1) @MaxLength(30)
   telefono?: string | null;
 
   @Transform(limpiar) @IsString() @MinLength(1)
@@ -97,19 +98,19 @@ export class ActualizarSolicitudAsesoriaDto {
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   departamento_id?: number | null;
 
-  @Transform(limpiar) @IsString() @MinLength(1) @MaxLength(180)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(180)
   nombre_completo: string;
 
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   tipo_identificacion_id?: number | null;
 
-  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(40)
+  @Transform(mayusculas) @IsOptional() @IsString() @MinLength(1) @MaxLength(40)
   numero_identificacion?: string | null;
 
-  @Transform(limpiar) @IsOptional() @IsEmail() @MaxLength(160)
+  @Transform(mayusculas) @IsOptional() @IsEmail() @MaxLength(160)
   correo?: string | null;
 
-  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(30)
+  @Transform(mayusculas) @IsOptional() @IsString() @MinLength(1) @MaxLength(30)
   telefono?: string | null;
 }
 

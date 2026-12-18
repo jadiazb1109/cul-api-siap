@@ -1,4 +1,4 @@
-import { BadGatewayException, ForbiddenException, Injectable, InternalServerErrorException, Logger, UnauthorizedException } from '@nestjs/common';
+import { BadGatewayException, BadRequestException, ForbiddenException, Injectable, InternalServerErrorException, Logger, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { randomInt } from 'crypto';
@@ -55,24 +55,33 @@ export class UsuariosUseCase {
 
   async crear(datos: DatosUsuario): Promise<{ usuario: UsuarioEntity; correo_enviado: boolean }> {
     const clave = generarClaveTemporal();
-    let usuario: UsuarioEntity;
+    let correoAceptado = false;
     try {
-      const claveHash = await bcrypt.hash(clave, 12);
-      usuario = await this.usuarios.save(this.usuarios.create({
-        ...datos,
-        clave: claveHash,
-        activo: datos.activo ?? true,
-      }));
+      return await this.usuarios.manager.transaction(async manager => {
+        const plantilla = await this.correo.cargarNotificacionUsuario('usuario_creado', manager);
+        if (!plantilla) throw new BadRequestException('La notificación de creación de usuario está inactiva. No se creó el usuario.');
+        const claveHash = await bcrypt.hash(clave, 12);
+        const usuario = await manager.save(UsuarioEntity, manager.create(UsuarioEntity, {
+          ...datos,
+          clave: claveHash,
+          activo: datos.activo ?? true,
+        }));
+        try {
+          await this.correo.enviarBienvenida(usuario.correo, usuario.nombre, usuario.usuario, clave, plantilla);
+        } catch (error) {
+          this.registrarFalloCorreo('bienvenida', error);
+          return { usuario, correo_enviado: false };
+        }
+        correoAceptado = true;
+        return { usuario, correo_enviado: true };
+      });
     } catch (error) {
+      if (correoAceptado) {
+        this.logger.error('El correo de bienvenida fue aceptado, pero no se confirmó la creación del usuario');
+        throw new InternalServerErrorException('El correo pudo enviarse, pero la creación no se confirmó. Verifique antes de intentar nuevamente.');
+      }
       this.lanzarSiDuplicado(error);
       throw error;
-    }
-    try {
-      await this.correo.enviarBienvenida(usuario.correo, usuario.nombre, usuario.usuario, clave);
-      return { usuario, correo_enviado: true };
-    } catch (error) {
-      this.registrarFalloCorreo('bienvenida', error);
-      return { usuario, correo_enviado: false };
     }
   }
 
@@ -91,6 +100,8 @@ export class UsuariosUseCase {
           lock: { mode: 'pessimistic_write' },
         });
         if (!usuario) throw new RecursoNoEncontradoError('Usuario no encontrado');
+        const plantilla = await this.correo.cargarNotificacionUsuario('usuario_clave_restablecida', manager);
+        if (!plantilla) throw new BadRequestException('La notificación de restablecimiento está inactiva. La contraseña anterior no fue modificada.');
 
         const clave = generarClaveTemporal();
         const claveHash = await bcrypt.hash(clave, 12);
@@ -98,12 +109,12 @@ export class UsuariosUseCase {
           clave: claveHash, codigo_recuperacion: null, codigo_recuperacion_expira_at: null,
         });
         try {
-          await this.correo.enviarRestablecimiento(usuario.correo, usuario.nombre, usuario.usuario, clave);
-          correoAceptado = true;
+          await this.correo.enviarRestablecimiento(usuario.correo, usuario.nombre, usuario.usuario, clave, plantilla);
         } catch (error) {
           this.registrarFalloCorreo('restablecimiento', error);
           throw new BadGatewayException('No se pudo enviar el correo. La contraseña anterior no fue modificada.');
         }
+        correoAceptado = true;
       });
     } catch (error) {
       if (correoAceptado) {

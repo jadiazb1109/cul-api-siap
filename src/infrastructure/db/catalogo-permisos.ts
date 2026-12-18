@@ -31,6 +31,7 @@ export const PAGINAS_CATALOGO: readonly PaginaCatalogo[] = [
   {"id":24,"titulo":"ESTADOS CIVIL","ruta":"admin/estados-civil","descripcion":"Administra los estados civiles","activo":true},
   {"id":25,"titulo":"GENEROS","ruta":"admin/generos","descripcion":"Administra los géneros","activo":true},
   {"id":26,"titulo":"ESTADOS DE EXPEDIENTE","ruta":"admin/estados-expediente","descripcion":"Administra los estados de expediente","activo":true},
+  {"id":27,"titulo":"NOTIFICACIONES","ruta":"admin/notificaciones","descripcion":"Administra los destinatarios de notificaciones","activo":true},
 ];
 
 export const PERMISOS_CATALOGO: readonly PermisoCatalogo[] = [
@@ -186,4 +187,9 @@ export const PERMISOS_CATALOGO: readonly PermisoCatalogo[] = [
   {"pagina_id":26,"codigo":"estados_expediente:exportar","descripcion":"Permite exportar los estados de expediente","activo":true},
   {"pagina_id":26,"codigo":"estados_expediente:modificar","descripcion":"Permite modificar un estado de expediente","activo":true},
   {"pagina_id":26,"codigo":"estados_expediente:ver","descripcion":"Permite ver la página de estados de expediente","activo":true},
+  {"pagina_id":27,"codigo":"notificaciones:ver","descripcion":"Permite ver la página de notificaciones","activo":true},
+  {"pagina_id":27,"codigo":"notificaciones:asignar","descripcion":"Permite asignar correos a las notificaciones","activo":true},
+  {"pagina_id":27,"codigo":"notificaciones:consultar","descripcion":"Permite consultar una notificación","activo":true},
+  {"pagina_id":27,"codigo":"notificaciones:exportar","descripcion":"Permite exportar las notificaciones","activo":true},
+  {"pagina_id":27,"codigo":"notificaciones:modificar","descripcion":"Permite modificar la plantilla y el estado de una notificación","activo":true},
 ];
