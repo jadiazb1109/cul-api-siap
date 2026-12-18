@@ -1,7 +1,7 @@
 import { escaparHtml } from './html';
 
 export interface CorreoSolicitudAsesoria {
-  id: number;
+  id: number | string;
   tipo: string;
   poblacion: string;
   nombre: string;

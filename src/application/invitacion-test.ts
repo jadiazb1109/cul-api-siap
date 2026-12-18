@@ -31,16 +31,18 @@ export async function enviarInvitacionTest(
     [solicitudId, registro.id]);
   const token = randomBytes(32).toString('hex');
   await manager.query(`
-    INSERT INTO psi_invitaciones_pruebas (respuesta_id, solicitud_respuesta_id, token_hash, expira_at)
-    VALUES ($1, $2, $3, CURRENT_TIMESTAMP + INTERVAL '24 hours')
-  `, [registro.id, vinculo.id, hashToken(token)]);
+    INSERT INTO psi_invitaciones_pruebas (respuesta_id, solicitud_respuesta_id, token_hash, expira_at, correo_destinatario)
+    VALUES ($1, $2, $3, CURRENT_TIMESTAMP + INTERVAL '24 hours', $4)
+  `, [registro.id, vinculo.id, hashToken(token), destinatario]);
   const enlace = `${host}/siap/test-pendiente#${token}`;
+  let enviada: boolean;
   try {
-    await correoService.enviarTestPendiente(destinatario, nombreSolicitante, prueba.nombre || 'Test', enlace);
+    enviada = await correoService.enviarTestPendiente(destinatario, nombreSolicitante, prueba.nombre || 'Test', enlace);
   } catch {
     Logger.error('No fue posible enviar una invitación de test.', 'InvitacionTest');
     throw new ServiceUnavailableException('No fue posible enviar el correo. No se creó el test pendiente.');
   }
+  if (!enviada) throw new BadRequestException('La notificación del test está inactiva. No se creó el test pendiente.');
   return { id: registro.id };
 }
 

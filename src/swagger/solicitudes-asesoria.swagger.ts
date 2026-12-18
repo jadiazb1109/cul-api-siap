@@ -170,7 +170,7 @@ export const ApiSolicitudesAsesoria = () => applyDecorators(
 export const ApiCrearSolicitudAsesoria = () => applyDecorators(
   ApiOperation({ summary: 'Enviar solicitud pública de asesoría' }),
   ApiBody({ schema: crearSchema }),
-  ApiCreatedResponse({ description: 'Solicitud registrada; correo_enviado indica si el servidor SMTP aceptó la confirmación', schema: { type: 'object', required: ['id', 'correo_enviado'], properties: { id, correo_enviado: { type: 'boolean' } } } }),
+  ApiCreatedResponse({ description: 'Solicitud registrada; correo_enviado indica si el servidor SMTP aceptó la confirmación y correo_desactivado indica que la notificación está inactiva', schema: { type: 'object', required: ['id', 'correo_enviado'], properties: { id, correo_enviado: { type: 'boolean' }, correo_desactivado: { type: 'boolean' } } } }),
   ApiBadRequestResponse({ description: 'Datos inválidos o no existe un período actual activo' }),
 );
 
@@ -217,8 +217,8 @@ export const ApiListarSolicitudesAsesoria = () => applyDecorators(
     type: 'array', items: { type: 'object', properties: {
       pruebas: { type: 'array', description: 'Nombres de las pruebas asociadas a la solicitud', items: { type: 'string', nullable: true } },
       pruebas_realizadas: { type: 'array', description: 'Aplicaciones activas, ordenadas por fecha descendente', items: {
-        type: 'object', required: ['id', 'nombre', 'periodo', 'fecha', 'usuario', 'realizada', 'activo'], properties: {
-          id, nombre: { ...cadena(200), nullable: true }, periodo: cadena(), fecha: cadena(), usuario: { ...cadena(60), nullable: true, description: 'Usuario de inicio de sesión' }, realizada: { type: 'boolean' }, activo: { type: 'boolean' },
+        type: 'object', required: ['id', 'nombre', 'periodo', 'fecha', 'usuario', 'realizada', 'activo', 'correo_destinatario'], properties: {
+          id, nombre: { ...cadena(200), nullable: true }, periodo: cadena(), fecha: cadena(), usuario: { ...cadena(60), nullable: true, description: 'Usuario de inicio de sesión' }, realizada: { type: 'boolean' }, activo: { type: 'boolean' }, correo_destinatario: { ...cadena(160), nullable: true },
         },
       } },
     } },
@@ -241,8 +241,8 @@ export const ApiPruebasRealizadas = () => applyDecorators(
   ApiOperation({ summary: 'Listar test activos e inactivos asociados a una solicitud' }),
   paramId(),
   ApiOkResponse({ description: 'Test asociados, incluidos los inactivos', schema: { type: 'array', items: {
-    type: 'object', required: ['id', 'nombre', 'periodo', 'fecha', 'usuario', 'realizada', 'activo', 'eliminable'], properties: {
-      id, nombre: { ...cadena(200), nullable: true }, periodo: cadena(), fecha: cadena(), usuario: { ...cadena(60), nullable: true, description: 'Usuario de inicio de sesión' }, realizada: { type: 'boolean' }, activo: { type: 'boolean' }, eliminable: { type: 'boolean' },
+    type: 'object', required: ['id', 'nombre', 'periodo', 'fecha', 'usuario', 'realizada', 'activo', 'eliminable', 'correo_destinatario'], properties: {
+      id, nombre: { ...cadena(200), nullable: true }, periodo: cadena(), fecha: cadena(), usuario: { ...cadena(60), nullable: true, description: 'Usuario de inicio de sesión' }, realizada: { type: 'boolean' }, activo: { type: 'boolean' }, eliminable: { type: 'boolean' }, correo_destinatario: { ...cadena(160), nullable: true },
     },
   } } }),
   ApiNotFoundResponse({ description: 'Solicitud no encontrada' }),

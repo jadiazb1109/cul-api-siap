@@ -32,6 +32,7 @@ export async function listarPruebasRealizadas(manager: EntityManager, solicitudI
   if (!solicitud.existe) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
   return manager.query(`
     SELECT registro.id, registro.activo, prueba.nombre, periodo.descripcion AS periodo, usuario.usuario AS usuario,
+      invitacion.correo_destinatario,
       (registro.activo IS TRUE AND prueba.activo IS TRUE) AS eliminable,
       EXISTS (SELECT 1 FROM psi_respuestas_pruebas_preguntas detalle WHERE detalle.respuesta_prueba_id = registro.id) AS realizada,
       to_char(registro.fecha, 'YYYY-MM-DD HH24:MI') AS fecha
@@ -40,6 +41,7 @@ export async function listarPruebasRealizadas(manager: EntityManager, solicitudI
     JOIN psi_pruebas prueba ON prueba.id = registro.prueba_id
     JOIN m_periodos periodo ON periodo.id = registro.periodo_id
     LEFT JOIN usuarios usuario ON usuario.id = registro.usuario_id
+    LEFT JOIN psi_invitaciones_pruebas invitacion ON invitacion.solicitud_respuesta_id = enlace.id
     WHERE enlace.solicitud_id = $1
     ORDER BY registro.fecha DESC, registro.id DESC
   `, [solicitudId]);

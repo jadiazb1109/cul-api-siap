@@ -117,6 +117,8 @@ import { ExpedientesDocumentosController } from './routes/expedientes-documentos
 import { ExpedientesCitasUseCase } from './application/expedientes-citas.use-case';
 import { ExpedientesGestionesUseCase } from './application/expedientes-gestiones.use-case';
 import { ExpedientesGestionesController } from './routes/expedientes-gestiones.controller';
+import { NotificacionesUseCase } from './application/notificaciones.use-case';
+import { NotificacionesController } from './routes/notificaciones.controller';
 
 @Module({
   imports: [
@@ -127,7 +129,7 @@ import { ExpedientesGestionesController } from './routes/expedientes-gestiones.c
     TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, EstadoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ExpedientesController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ExpedientesController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController, NotificacionesController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -160,6 +162,7 @@ import { ExpedientesGestionesController } from './routes/expedientes-gestiones.c
     RolesPermisosUseCase,
     AuditoriaUseCase,
     PermisosUsuarioUseCase,
+    NotificacionesUseCase,
     PermisosGuard,
     { provide: APP_FILTER, useClass: AplicacionExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: HttpLogInterceptor },
