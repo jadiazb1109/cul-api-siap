@@ -6,7 +6,7 @@ export class PoblacionDto {
   @IsIn(['PROGRAMA', 'DEPARTAMENTO'])
   categoria: CategoriaPoblacion;
 
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toUpperCase() : value)
   @IsString()
   @MinLength(1)
   @MaxLength(255)

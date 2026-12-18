@@ -108,11 +108,15 @@ con los permisos `estados_expediente:ver`, `:adicionar`, `:modificar`,
 La API permite listar, consultar, crear y modificar; la baja es mediante
 `activo`. La migración crea la tabla vacía `m_estados_expediente`.
 
-La migración de pruebas psicológicas crea las tablas vacías
+Las migraciones de pruebas psicológicas crean las tablas
 `m_psi_tipos_pregunta`, `psi_pruebas`, `psi_pruebas_preguntas` y
 `psi_pruebas_preguntas_respuestas`, con las relaciones entre ellas.
 Los campos `activo` usan `BOOLEAN`; solo el de tipos de pregunta tiene
-valor predeterminado `TRUE`.
+valor predeterminado `TRUE`. Los datos iniciales incluyen los tipos de pregunta
+y los test DASS-21, SAD PERSONS, PLUTCHIK y Columbia con sus preguntas,
+opciones, escalas, relaciones y rangos configurados. Las migraciones conservan
+los registros idénticos y se detienen ante identificadores con datos diferentes;
+no sobrescriben configuraciones existentes.
 
 Expedientes usa la página 12 y el prefijo `expedientes`, con permisos
 `ver`, `adicionar`, `modificar`, `consultar` y `exportar`. Las acciones de
@@ -238,7 +242,16 @@ verdadero. Los campos booleanos omitidos al modificar conservan su valor.
 La migración registra páginas y permisos faltantes sin asignarlos a roles y
 falla si los identificadores o rutas corresponden a otras páginas.
 
-La migración crea `solicitudes_asesoria` con relaciones a los catálogos.
+La tabla `solicitudes_asesorias` conserva las relaciones a los catálogos.
+Las respuestas de pruebas se almacenan en `psi_respuestas_pruebas` y
+`psi_respuestas_pruebas_preguntas`, y se relacionan con solicitudes mediante
+`solicitudes_psi_respuestas_pruebas`. El detalle conserva el valor histórico
+de la opción. Para solicitudes públicas se usa el período actual activo y
+`usuario_id` es nulo. La migración agrupa las respuestas anteriores por
+solicitud, prueba y período, usa la fecha de la solicitud como fecha histórica,
+verifica los datos y elimina `solicitudes_psi_pruebas`. Si encuentra preguntas
+repetidas o relaciones inconsistentes, falla sin eliminar los datos. Esta
+migración no se revierte automáticamente para evitar pérdida de información.
 El campo opcional `expediente_id` referencia `expedientes.id`; las solicitudes
 existentes permanecen sin expediente asignado. El permiso
 `solicitudes_asesoria:asignar_expediente` permite buscar por número de
@@ -250,6 +263,84 @@ y rechaza la operación si la asignación cambió. El modal consulta el expedien
 asignado al abrirse y muestra la abreviatura del tipo de identificación.
 `POST /api/general/solicitudes-asesoria` recibe el formulario público, valida
 sus campos condicionales y asigna automáticamente el período actual activo.
+Las solicitudes voluntarias requieren contestar la prueba activa con ID 1,
+disponible en `GET /api/general/solicitudes-asesoria/test/:id`, que consulta
+la base de datos en cada petición. El formulario
+presenta cinco preguntas por sección y conserva las respuestas y la sección
+actual al revisar la solicitud, hasta que se cambie el tipo. El envío incluye `prueba_respuestas`
+con `pregunta_id` y `valor`; la API valida todas las opciones y guarda la
+solicitud y sus respuestas en una transacción. Las solicitudes por remisión
+no incluyen la prueba.
+En Solicitudes, el detalle y la pestaña Test de consulta listan las aplicaciones
+activas con período y fecha, de la más reciente a la más antigua. La cuadrícula
+del botón Test en ambas páginas incluye también test y vínculos inactivos, y muestra el usuario de inicio de sesión (o «Sin registrar»),
+período, fecha, activo y estado: REALIZADA si hay respuestas guardadas, PENDIENTE si no.
+Permite buscar y seleccionar un test, activo o inactivo, para consultar sus respuestas y,
+cuando existen, sus resultados mediante «Consultar resultados». Solo se pueden desactivar
+test cuya aplicación y definición estén activas. Adicionar permite elegir
+un test activo y realizarlo con todas sus preguntas; el guardado requiere confirmar
+las respuestas y registra el usuario autenticado y el único período actual activo.
+Solo puede existir una aplicación activa del mismo test por solicitud. «Enviar
+por correo» permite editar el destinatario y crea una aplicación pendiente al
+aceptarse el mensaje por SMTP. El enlace personal vence en 24 horas y solo puede
+usarse una vez; el registro pasa a REALIZADA al guardar todas las respuestas.
+Si el envío falla, la transacción se revierte. El enlace deja de funcionar al
+desactivar el test o la solicitud. Para volver a enviar un test vencido, primero
+se debe eliminar la aplicación pendiente y crear otra.
+Eliminar desactiva la aplicación en `psi_respuestas_pruebas.activo`. Sus
+vínculos y respuestas históricas se conservan, pero la aplicación aparece
+inactiva en todas las solicitudes vinculadas. La migración traslada el estado
+desde los vínculos y elimina `solicitudes_psi_respuestas_pruebas.activo`; se
+detiene si una aplicación no tiene vínculos o estos tienen estados distintos.
+Cada invitación queda asociada a su vínculo original.
+La pestaña Test de consulta solo muestra resultados a quienes tienen permiso.
+Las escalas, preguntas y rangos se
+leen de las tablas `psi_pruebas_escalas`, `psi_pruebas_escalas_preguntas` y
+`psi_pruebas_escalas_rangos`; las migraciones incluyen la configuración inicial
+de los cuatro test. El puntaje suma los valores históricos guardados. El máximo de cada
+escala debe coincidir con la suma del mayor valor de las opciones activas de cada
+pregunta; se admiten máximos diferentes por pregunta. El cálculo rechaza respuestas
+incompletas o configuración inconsistente. Las escalas, opciones y rangos se
+consultan en su estado actual, no se conserva una versión histórica de su
+configuración. Si un valor histórico supera el máximo actual de su pregunta, el
+resultado se rechaza. Otros test sin escalas configuradas no presentan puntajes.
+Los resultados son orientativos, no diagnósticos; su
+consulta requiere autenticación y el permiso específico. Las reglas estructuradas
+y el texto de interpretación deben mantenerse sincronizados al modificarlos.
+Los permisos de la página 11 son `solicitudes_test:ver`, `:consultar`,
+`:consultar_resultados`, `:adicionar` y `:eliminar`; cada acción requiere además
+`:ver`. El inventario los asigna inicialmente solo al rol Administrador.
+Para el prefijo `/api/admin/solicitudes-asesoria/:id/test` o
+`/api/admin/profesional/solicitudes/:id/test`, `GET` lista aplicaciones,
+`GET /opciones` lista test activos e indica los ya aplicados, `GET /opciones/:pruebaId`
+obtiene sus preguntas, `POST` guarda `{ prueba_id, respuestas: [{ pregunta_id, valor }] }`
+y `POST /enviar-correo` recibe `{ prueba_id, correo }` para crear una invitación.
+`GET /:respuestaId` consulta resultados, `GET /:respuestaId/respuestas` consulta
+las respuestas y `DELETE /:respuestaId` desactiva el test. Las rutas del
+profesional exigen además un profesional activo y una solicitud activa asignada.
+El destinatario consulta y responde mediante los endpoints públicos
+`POST /api/general/solicitudes-asesoria/test-invitacion/consultar` y
+`POST /api/general/solicitudes-asesoria/test-invitacion/responder`, enviando el
+token en el cuerpo. Solo se almacena el hash del token y las respuestas se guardan
+en la aplicación existente. La URL usa un fragmento para no enviar el token en
+la solicitud de la página ni registrarlo en el servidor web.
+
+Configure `SIAP_APP_URL` con el origen público de la aplicación para cada
+despliegue, por ejemplo `http://localhost:8081` en local,
+`https://cul-app-siap-dev.erp-soft.dev` en desarrollo y
+`https://cul-app-siap.erp-soft.dev` en producción. La URL debe contener solo
+protocolo y host, sin ruta. Si no está definida se usan los orígenes
+predefinidos según `NODE_ENV`. El origen de la solicitud debe coincidir con el configurado y SMTP
+debe estar disponible; no se confía en el encabezado Host. Los nuevos enlaces
+usan `/siap/test-pendiente` sin extensión y los enlaces anteriores siguen siendo
+válidos. El fragmento del enlace no debe compartirse.
+
+Los textos editables de los catálogos de Administración y de usuarios y roles
+se guardan en mayúsculas, incluidos los correos de usuario. La migración
+`1798000000000` convierte los datos existentes y se detiene si encuentra
+duplicados incompatibles; no puede recuperar la capitalización original.
+Las contraseñas, gestiones y observaciones conservan su formato. La recuperación
+de contraseña busca el correo sin distinguir mayúsculas de minúsculas.
 La confirmación se envía al correo de quien remite en las remisiones y al correo
 del solicitante en los demás casos. Es obligatorio indicar el correo destinatario.
 La solicitud se registra antes del envío; la respuesta contiene `id` y
@@ -279,21 +370,31 @@ Los períodos activos y el período actual se consultan únicamente mediante
 las rutas autenticadas `/api/admin/periodos-activos` y
 `/api/admin/periodos-actual`, con el permiso `periodos:ver`.
 
-Los documentos de solicitud se guardan en el volumen Docker
+Los documentos de solicitud y expediente se guardan en el volumen Docker
 `documentos_solicitudes`, fuera de la imagen. Se debe respaldar ese volumen junto
 con la base de datos; no debe publicarse como directorio web. La API usa
 `DOCUMENTOS_DIR` para localizarlo. Los archivos tienen nombres UUID, y se
 aceptan PDF, JPG/JPEG, PNG, GIF, WEBP, DOC y DOCX de hasta 20 MiB, verificando
 su firma. La descripción es opcional. El proxy inverso externo debe admitir al
 menos 21 MiB por petición.
-Los nuevos archivos se guardan en `DOCUMENTOS_DIR/solicitudes/<id-solicitud>/`;
-los archivos guardados anteriormente permanecen en su ubicación original y
-siguen siendo accesibles.
+Los archivos se guardan directamente en la raíz de `DOCUMENTOS_DIR`.
+`documentos.ruta` guarda la ruta relativa al directorio, incluido el nombre
+generado; admite subcarpetas para futuras páginas. Las cargas actuales de
+solicitudes y expedientes siguen guardándose en la raíz.
+La migración copia los archivos anteriores a esa raíz sin borrar los originales;
+si falta un archivo o la ruta es inválida, se detiene. Ante una colisión de
+nombre genera otro UUID sin sobrescribir archivos. Una migración fallida puede
+dejar copias adicionales en la raíz, que no afectan los originales.
 Se registra el usuario autenticado que carga cada documento y las fechas de
-creación y actualización. Los documentos anteriores no tienen usuario
-registrado; su fecha de creación corresponde a `fecha` y su fecha de última
-actualización queda sin registrar hasta que se modifiquen.
-La migración crea `solicitudes_documentos` al iniciar la API.
+creación y actualización. Se conservan los datos históricos existentes,
+incluidos los usuarios o fechas de actualización que no estaban registrados.
+La tabla `documentos` conserva los metadatos y el estado. Las tablas
+`solicitudes_documentos` y `expedientes_documentos` contienen los vínculos y
+mantienen sus identificadores anteriores. Si un documento está vinculado a
+varios registros, desactivarlo afecta todos sus vínculos. La migración se
+ejecuta al iniciar la API y no se revierte automáticamente: respalde la base
+de datos y el volumen antes del despliegue y actualice todas las instancias de
+la API de forma coordinada.
 
 Las rutas de documentos están protegidas por los permisos de la página 11:
 `solicitudes_documentos:ver`, `solicitudes_documentos:adicionar` y
@@ -312,6 +413,7 @@ usuarios autorizados; los archivos Word se descargan para abrirlos.
 Al crear un usuario o restablecer su contraseña, la API genera y envía por
 correo una contraseña temporal de 24 caracteres alfanuméricos, con mayúsculas,
 minúsculas y números, compatible con la política de cambio de contraseña.
+Ambos correos incluyen el enlace `/siap/login` construido con `SIAP_APP_URL`.
 El nombre de usuario para iniciar sesión no distingue mayúsculas y minúsculas;
 la contraseña sí. Si hay usuarios activos que solo difieren en mayúsculas,
 no se permite iniciar sesión con ese nombre hasta resolver la ambigüedad.

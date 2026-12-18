@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post } from '@nestjs/common';
+import { Body, Controller, Get, Header, HttpCode, Param, Post } from '@nestjs/common';
 import { TiposSolicitudUseCase } from '../application/tipos-solicitud.use-case';
 import { ApiGeneral } from '../swagger/general.swagger';
 import { ApiListarTiposSolicitudActivos } from '../swagger/tipos-solicitud.swagger';
@@ -19,8 +19,8 @@ import { TiposIdentificacionUseCase } from '../application/tipos-identificacion.
 import { TipoIdentificacionRespuestaDto } from './dto/tipo-identificacion.dto';
 import { ApiListarTiposIdentificacionActivos } from '../swagger/tipos-identificacion.swagger';
 import { SolicitudesAsesoriaUseCase } from '../application/solicitudes-asesoria.use-case';
-import { CrearSolicitudAsesoriaDto } from './dto/solicitud-asesoria.dto';
-import { ApiCrearSolicitudAsesoria } from '../swagger/solicitudes-asesoria.swagger';
+import { CrearSolicitudAsesoriaDto, PruebaSolicitudIdDto, ResponderTestInvitacionDto, TokenTestSolicitudDto } from './dto/solicitud-asesoria.dto';
+import { ApiConsultarInvitacionTest, ApiCrearSolicitudAsesoria, ApiPruebaSolicitud, ApiResponderInvitacionTest } from '../swagger/solicitudes-asesoria.swagger';
 @Controller('general')
 @ApiGeneral()
 export class GeneralController {
@@ -35,9 +35,33 @@ export class GeneralController {
   ) {}
 
   @Post('solicitudes-asesoria')
+  @Header('Cache-Control', 'no-store')
   @ApiCrearSolicitudAsesoria()
   crearSolicitudAsesoria(@Body() datos: CrearSolicitudAsesoriaDto): Promise<{ id: number; correo_enviado: boolean }> {
     return this.solicitudesAsesoriaUseCase.crear(datos);
+  }
+
+  @Get('solicitudes-asesoria/test/:id')
+  @Header('Cache-Control', 'no-store')
+  @ApiPruebaSolicitud()
+  pruebaSolicitud(@Param() params: PruebaSolicitudIdDto) {
+    return this.solicitudesAsesoriaUseCase.pruebaPublica(params.id);
+  }
+
+  @Post('solicitudes-asesoria/test-invitacion/consultar')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiConsultarInvitacionTest()
+  consultarInvitacionTest(@Body() datos: TokenTestSolicitudDto) {
+    return this.solicitudesAsesoriaUseCase.consultarInvitacionTest(datos.token);
+  }
+
+  @Post('solicitudes-asesoria/test-invitacion/responder')
+  @HttpCode(204)
+  @Header('Cache-Control', 'no-store')
+  @ApiResponderInvitacionTest()
+  responderInvitacionTest(@Body() datos: ResponderTestInvitacionDto) {
+    return this.solicitudesAsesoriaUseCase.responderInvitacionTest(datos.token, datos.respuestas);
   }
 
   @Get('tipos-solicitud-activos')

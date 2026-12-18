@@ -1,8 +1,16 @@
 import { Transform, Type } from 'class-transformer';
-import { Equals, IsBoolean, IsDefined, IsEmail, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, Equals, IsArray, IsBoolean, IsDefined, IsEmail, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { GuardarExpedienteDto } from './expediente.dto';
 
 const limpiar = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
+
+class RespuestaPruebaDto {
+  @IsInt() @Min(1) @Max(2147483647)
+  pregunta_id: number;
+
+  @IsString() @MinLength(1) @MaxLength(1000)
+  valor: string;
+}
 
 export class CrearSolicitudAsesoriaDto {
   @IsInt() @Min(1) @Max(2147483647)
@@ -55,6 +63,10 @@ export class CrearSolicitudAsesoriaDto {
 
   @IsOptional() @IsBoolean()
   acepta_consentimiento?: boolean;
+
+  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000)
+  @ValidateNested({ each: true }) @Type(() => RespuestaPruebaDto)
+  prueba_respuestas?: RespuestaPruebaDto[];
 }
 
 export class ActualizarSolicitudAsesoriaDto {
@@ -102,6 +114,49 @@ export class ActualizarSolicitudAsesoriaDto {
 }
 
 export class SolicitudAsesoriaIdDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
+  id: number;
+}
+
+export class ResultadoPruebaSolicitudDto extends SolicitudAsesoriaIdDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
+  respuestaId: number;
+}
+
+export class OpcionTestSolicitudDto extends SolicitudAsesoriaIdDto {
+  @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
+  pruebaId: number;
+}
+
+export class GuardarTestSolicitudDto {
+  @IsInt() @Min(1) @Max(2147483647)
+  prueba_id: number;
+
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000)
+  @ValidateNested({ each: true }) @Type(() => RespuestaPruebaDto)
+  respuestas: RespuestaPruebaDto[];
+}
+
+export class EnviarTestSolicitudDto {
+  @IsInt() @Min(1) @Max(2147483647)
+  prueba_id: number;
+
+  @Transform(limpiar) @IsEmail() @MaxLength(160)
+  correo: string;
+}
+
+export class TokenTestSolicitudDto {
+  @IsString() @Matches(/^[0-9a-f]{64}$/)
+  token: string;
+}
+
+export class ResponderTestInvitacionDto extends TokenTestSolicitudDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(1000)
+  @ValidateNested({ each: true }) @Type(() => RespuestaPruebaDto)
+  respuestas: RespuestaPruebaDto[];
+}
+
+export class PruebaSolicitudIdDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
   id: number;
 }

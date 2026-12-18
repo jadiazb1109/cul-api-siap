@@ -61,7 +61,7 @@ export async function sincronizarInventario(ejecutor: EjecutorSql): Promise<void
   }
   if (!roles.length) {
     await ejecutor.query('INSERT INTO roles (id, descripcion, activo) VALUES ($1, $2, $3)',
-      [ROL_INICIAL.id, ROL_INICIAL.descripcion, ROL_INICIAL.activo]);
+      [ROL_INICIAL.id, ROL_INICIAL.descripcion.toUpperCase(), ROL_INICIAL.activo]);
     await ajustarSecuencia(ejecutor, 'roles');
   }
 
@@ -87,7 +87,7 @@ export async function sincronizarInventario(ejecutor: EjecutorSql): Promise<void
     await ejecutor.query(`
       INSERT INTO usuarios (id, usuario, nombre, correo, clave, tema_dx, activo)
       VALUES ($1, $2, $3, $4, $5, $6, $7)
-    `, [USUARIO_INICIAL.id, USUARIO_INICIAL.usuario, USUARIO_INICIAL.nombre, USUARIO_INICIAL.correo,
+    `, [USUARIO_INICIAL.id, USUARIO_INICIAL.usuario.toUpperCase(), USUARIO_INICIAL.nombre.toUpperCase(), USUARIO_INICIAL.correo.toUpperCase(),
       hash, USUARIO_INICIAL.tema_dx, USUARIO_INICIAL.activo]);
     await ajustarSecuencia(ejecutor, 'usuarios');
   }

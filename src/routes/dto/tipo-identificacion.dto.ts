@@ -8,7 +8,7 @@ export class TipoIdentificacionDto {
   @MaxLength(10)
   abreviatura: string;
 
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toUpperCase() : value)
   @IsString()
   @MinLength(1)
   @MaxLength(255)

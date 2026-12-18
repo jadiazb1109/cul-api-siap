@@ -28,6 +28,7 @@ services:
       - "${API_PORT}:3000"
     environment:
       - NODE_ENV=${NODE_ENV}
+      - SIAP_APP_URL=${SIAP_APP_URL:-}
       - DB_HOST=cul-siap-db
       - DB_PORT=5432
       - DB_USERNAME=${DB_USERNAME}
