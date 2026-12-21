@@ -1,6 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { EntityManager } from 'typeorm';
 import { DatosInvalidosError, RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
+import { OrigenTest } from './resultados-pruebas';
 
 interface OpcionPrueba {
   id: number;
@@ -79,7 +80,7 @@ export async function consultarPruebaSolicitud(manager: EntityManager, pruebaId:
 
 export async function guardarRespuestasPrueba(
   manager: EntityManager, pruebaId: number, solicitudId: number, periodoId: number, respuestas: RespuestaPrueba[],
-  usuarioId: number | null = null,
+  usuarioId: number | null = null, origen: OrigenTest = 'solicitud',
 ): Promise<number> {
   const prueba = await cargarPruebaSolicitud(manager, pruebaId, true);
   const opcionesSeleccionadas = validarRespuestas(prueba.preguntas, respuestas);
@@ -87,8 +88,10 @@ export async function guardarRespuestasPrueba(
     INSERT INTO psi_respuestas_pruebas (periodo_id, prueba_id, usuario_id)
     VALUES ($1, $2, $3) RETURNING id
   `, [periodoId, prueba.id, usuarioId]);
+  const tabla = origen === 'expediente' ? 'expedientes_psi_respuestas_pruebas' : 'solicitudes_psi_respuestas_pruebas';
+  const campo = origen === 'expediente' ? 'expediente_id' : 'solicitud_id';
   await manager.query(`
-    INSERT INTO solicitudes_psi_respuestas_pruebas (solicitud_id, respuesta_id)
+    INSERT INTO ${tabla} (${campo}, respuesta_id)
     VALUES ($1, $2)
   `, [solicitudId, registro.id]);
   await guardarDetalleRespuestas(manager, registro.id, opcionesSeleccionadas);
@@ -121,16 +124,20 @@ export async function completarRespuestasPrueba(manager: EntityManager, pruebaId
   await guardarDetalleRespuestas(manager, respuestaId, validarRespuestas(prueba.preguntas, respuestas));
 }
 
-export async function listarOpcionesTestSolicitud(manager: EntityManager, solicitudId: number) {
+export async function listarOpcionesTestSolicitud(manager: EntityManager, solicitudId: number, origen: OrigenTest = 'solicitud') {
+  const entidad = origen === 'expediente' ? 'expedientes' : 'solicitudes_asesorias';
+  const condicionActiva = origen === 'solicitud' ? 'AND activo = TRUE' : '';
+  const tabla = origen === 'expediente' ? 'expedientes_psi_respuestas_pruebas' : 'solicitudes_psi_respuestas_pruebas';
+  const campo = origen === 'expediente' ? 'expediente_id' : 'solicitud_id';
   const [solicitud]: { existe: boolean }[] = await manager.query(
-    'SELECT EXISTS (SELECT 1 FROM solicitudes_asesorias WHERE id = $1 AND activo = TRUE) AS existe', [solicitudId],
+    `SELECT EXISTS (SELECT 1 FROM ${entidad} WHERE id = $1 ${condicionActiva}) AS existe`, [solicitudId],
   );
-  if (!solicitud.existe) throw new RecursoNoEncontradoError('Solicitud activa no encontrada.');
+  if (!solicitud.existe) throw new RecursoNoEncontradoError(origen === 'expediente' ? 'Expediente no encontrado.' : 'Solicitud activa no encontrada.');
   return manager.query(`
     SELECT prueba.id, prueba.nombre, EXISTS (
-      SELECT 1 FROM solicitudes_psi_respuestas_pruebas enlace
+      SELECT 1 FROM ${tabla} enlace
       JOIN psi_respuestas_pruebas registro ON registro.id = enlace.respuesta_id
-      WHERE enlace.solicitud_id = $1 AND registro.prueba_id = prueba.id
+      WHERE enlace.${campo} = $1 AND registro.prueba_id = prueba.id
         AND registro.activo = TRUE
     ) AS aplicada
     FROM psi_pruebas prueba WHERE prueba.activo = TRUE
@@ -139,28 +146,32 @@ export async function listarOpcionesTestSolicitud(manager: EntityManager, solici
 }
 
 export async function validarNuevaAplicacion(
-  manager: EntityManager, solicitudId: number, pruebaId: number, usuarioId: number, profesional = false,
+  manager: EntityManager, solicitudId: number, pruebaId: number, usuarioId: number, profesional = false, origen: OrigenTest = 'solicitud',
 ): Promise<{ periodoId: number; nombreSolicitante: string }> {
+  const entidad = origen === 'expediente' ? 'expedientes' : 'solicitudes_asesorias';
+  const condicionActiva = origen === 'solicitud' ? 'AND activo = TRUE' : '';
+  const tabla = origen === 'expediente' ? 'expedientes_psi_respuestas_pruebas' : 'solicitudes_psi_respuestas_pruebas';
+  const campo = origen === 'expediente' ? 'expediente_id' : 'solicitud_id';
   const [solicitud]: { profesional_id: number | null; nombre_completo: string }[] = await manager.query(`
-    SELECT profesional_id, nombre_completo FROM solicitudes_asesorias
-    WHERE id = $1 AND activo = TRUE FOR UPDATE
+    SELECT profesional_id, nombre_completo FROM ${entidad}
+    WHERE id = $1 ${condicionActiva} FOR UPDATE
   `, [solicitudId]);
-  if (!solicitud) throw new RecursoNoEncontradoError('Solicitud activa no encontrada.');
+  if (!solicitud) throw new RecursoNoEncontradoError(origen === 'expediente' ? 'Expediente no encontrado.' : 'Solicitud activa no encontrada.');
   if (profesional) {
     const [asignado]: { id: number }[] = await manager.query(`
       SELECT id FROM profesionales WHERE id = $1 AND usuario_id = $2 AND activo = TRUE FOR SHARE
     `, [solicitud.profesional_id, usuarioId]);
-    if (!asignado) throw new RecursoNoEncontradoError('Solicitud asignada no encontrada.');
+    if (!asignado) throw new RecursoNoEncontradoError(origen === 'expediente' ? 'Expediente asignado no encontrado.' : 'Solicitud asignada no encontrada.');
   }
   const [existente]: { existe: boolean }[] = await manager.query(`
     SELECT EXISTS (
-      SELECT 1 FROM solicitudes_psi_respuestas_pruebas enlace
+      SELECT 1 FROM ${tabla} enlace
       JOIN psi_respuestas_pruebas registro ON registro.id = enlace.respuesta_id
-      WHERE enlace.solicitud_id = $1 AND registro.prueba_id = $2
+      WHERE enlace.${campo} = $1 AND registro.prueba_id = $2
         AND registro.activo = TRUE
     ) AS existe
   `, [solicitudId, pruebaId]);
-  if (existente.existe) throw new ConflictException('Ya existe una aplicación activa de este test en la solicitud.');
+  if (existente.existe) throw new ConflictException(`Ya existe una aplicación activa de este test en ${origen === 'expediente' ? 'el expediente' : 'la solicitud'}.`);
   const periodos: { id: number }[] = await manager.query(`
     SELECT id FROM m_periodos WHERE es_actual = TRUE AND activo = TRUE FOR SHARE
   `);
@@ -170,8 +181,8 @@ export async function validarNuevaAplicacion(
 
 export async function guardarTestSolicitud(
   manager: EntityManager, solicitudId: number, pruebaId: number, respuestas: RespuestaPrueba[],
-  usuarioId: number, profesional = false,
+  usuarioId: number, profesional = false, origen: OrigenTest = 'solicitud',
 ): Promise<number> {
-  const { periodoId } = await validarNuevaAplicacion(manager, solicitudId, pruebaId, usuarioId, profesional);
-  return guardarRespuestasPrueba(manager, pruebaId, solicitudId, periodoId, respuestas, usuarioId);
+  const { periodoId } = await validarNuevaAplicacion(manager, solicitudId, pruebaId, usuarioId, profesional, origen);
+  return guardarRespuestasPrueba(manager, pruebaId, solicitudId, periodoId, respuestas, usuarioId, origen);
 }

@@ -14,7 +14,7 @@ import {
 
 const usuarioSchema = {
   type: 'object' as const,
-  required: ['id', 'usuario', 'nombre', 'correo', 'tema_dx', 'activo'],
+  required: ['id', 'usuario', 'nombre', 'correo', 'tema_dx', 'activo', 'cargo_id', 'cargo', 'cargo_activo'],
   properties: {
     id: { type: 'integer', example: 1 },
     usuario: { type: 'string', example: 'admin' },
@@ -22,6 +22,9 @@ const usuarioSchema = {
     correo: { type: 'string', format: 'email', example: 'admin@example.com' },
     tema_dx: { type: 'string', nullable: true, example: null },
     activo: { type: 'boolean', example: true },
+    cargo_id: { type: 'integer', nullable: true, example: 1 },
+    cargo: { type: 'string', nullable: true, example: 'PSICÓLOGO' },
+    cargo_activo: { type: 'boolean', nullable: true, example: true },
   },
 };
 
@@ -34,6 +37,7 @@ const usuarioCrearSchema = {
     nombre: { type: 'string', minLength: 1, maxLength: 120, example: 'Administrador' },
     correo: { type: 'string', format: 'email', maxLength: 150, example: 'admin@example.com' },
     activo: { type: 'boolean', example: true },
+    cargo_id: { type: 'integer', minimum: 1, nullable: true, description: 'Cargo activo opcional del profesional' },
   },
 };
 
@@ -46,6 +50,7 @@ const usuarioActualizarSchema = {
     nombre: { type: 'string', minLength: 1, maxLength: 120, example: 'Administrador' },
     correo: { type: 'string', format: 'email', maxLength: 150, example: 'admin@example.com' },
     activo: { type: 'boolean', example: true },
+    cargo_id: { type: 'integer', minimum: 1, nullable: true, description: 'Cargo activo; null desactiva el profesional' },
   },
 };
 
@@ -63,6 +68,17 @@ export const ApiListarUsuarios = () => applyDecorators(
 export const ApiListarUsuariosActivos = () => applyDecorators(
   ApiOperation({ summary: 'Listar usuarios activos' }),
   ApiOkResponse({ description: 'Usuarios activos ordenados por ID', schema: { type: 'array', items: usuarioSchema } }),
+);
+
+export const ApiListarCargosUsuario = () => applyDecorators(
+  ApiOperation({ summary: 'Listar cargos activos para asignar a usuarios' }),
+  ApiOkResponse({
+    description: 'Cargos activos',
+    schema: { type: 'array', items: {
+      type: 'object', required: ['id', 'descripcion'],
+      properties: { id: { type: 'integer' }, descripcion: { type: 'string' } },
+    } },
+  }),
 );
 
 export const ApiBuscarUsuario = () => applyDecorators(

@@ -61,6 +61,12 @@ sesión válida, sin exigir permisos administrativos de usuarios.
 `GET /api/admin/usuarios/me/cargo` consulta el cargo del profesional activo
 asociado al usuario autenticado, o devuelve `null` si no tiene uno.
 
+En administración de usuarios, `GET /api/admin/usuarios-cargos` lista cargos
+activos con permiso `usuarios:ver`. Al crear o modificar un usuario se puede
+enviar `cargo_id` para crear o reactivar su profesional; `null` lo desactiva
+sin eliminarlo y omitir el campo conserva su estado. Estas acciones usan los
+permisos de usuarios y solo aceptan cargos activos.
+
 `GET /api/admin/profesional/solicitudes` y `GET /api/admin/profesional/citas`
 requieren una sesión válida, sin permisos adicionales. La API identifica al
 profesional activo por el usuario de la sesión y devuelve exclusivamente sus
@@ -280,7 +286,7 @@ Las fechas de cita usan hora local sin zona, `YYYY-MM-DDTHH:mm:ss`.
 requieren permiso para ver gestiones. `PUT .../citas/:id` requiere
 `solicitudes_asesoria:modificar` y recibe los mismos datos de cita más
 `reprogramada`; el horario solo cambia cuando esta es verdadera. La creación y
-cada cambio de estado u horario se registran en `solicitudes_citas_estados`.
+cada cambio de estado u horario se registran en `citas_estados`.
 `GET` y `POST /api/admin/profesional/citas/:id/gestion` requieren el permiso
 `solicitudes_citas:gestion` de la página 11, independiente de los permisos de
 gestiones de solicitudes. Solo permiten gestionar citas activas asignadas al
@@ -289,8 +295,9 @@ transacción una gestión vinculada en `solicitudes_gestiones`, con el período
 actual, `agendo_cita` verdadero y el usuario de la sesión. Para cambiar el
 horario exige `reprogramar: true`; las observaciones son de solo lectura.
 El historial incluye la gestión original, las demás gestiones vinculadas,
-incluidas las desactivadas, y los seguimientos anteriores registrados en
-`solicitudes_citas_seguimientos`. Las migraciones conservan el permiso
+incluidas las desactivadas. Los seguimientos se guardan como gestiones; una
+migración elimina `solicitudes_citas_seguimientos` y sus registros.
+Las migraciones conservan el permiso
 existente y no asignan permisos a roles.
 `DELETE /api/admin/solicitudes-asesoria/:solicitudId/gestiones/:gestionId`
 desactiva la gestión y su cita activa, y requiere `solicitudes_gestiones:eliminar`.
@@ -391,6 +398,15 @@ El destinatario consulta y responde mediante los endpoints públicos
 token en el cuerpo. Solo se almacena el hash del token y las respuestas se guardan
 en la aplicación existente. La URL usa un fragmento para no enviar el token en
 la solicitud de la página ni registrarlo en el servidor web.
+
+Los test de expedientes son independientes de los de solicitudes y se vinculan
+mediante `expedientes_psi_respuestas_pruebas`; no se copian test existentes.
+Los permisos de la página 12 son `expedientes_test:ver`, `:consultar`,
+`:consultar_resultados`, `:adicionar` y `:eliminar`. Los endpoints
+`/api/admin/expedientes/:id/test` y
+`/api/admin/profesional/expedientes/:id/test` ofrecen las mismas acciones.
+La segunda ruta exige un profesional activo asignado al expediente.
+Las invitaciones utilizan el mismo flujo público, conservando su origen.
 
 Configure `SIAP_APP_URL` con el origen público de la aplicación para cada
 despliegue, por ejemplo `http://localhost:8081` en local,
@@ -559,6 +575,17 @@ npm run start
 previa. No existe actualmente un script `start:prod`.
 
 ## Migraciones de base de datos
+
+Las gestiones, citas y sus historiales se almacenan en `gestiones`, `citas` y
+`citas_estados`. Las tablas intermedias de solicitudes y expedientes conservan
+los vínculos de cada origen; las gestiones no se comparten automáticamente al
+vincular una solicitud con un expediente. La cita de una gestión se guarda en
+`gestiones.cita_id`; en cada origen se muestra solo si la cita está vinculada
+a ese mismo origen mediante `citas.gestion_id`. La gestión que origina una
+cita debe pertenecer a una sola solicitud o a un solo expediente. La migración
+conserva los registros y actualiza sus vínculos con los nuevos identificadores.
+Antes de aplicarla, respalde la base de datos. Una gestión compartida se
+desactiva para todos sus vínculos.
 
 La migración de remisiones externas renombra `m_motivos_solicitud` a
 `m_motivos`, preservando las referencias de solicitudes, y crea las tablas de

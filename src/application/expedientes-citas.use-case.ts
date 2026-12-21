@@ -31,12 +31,13 @@ export class ExpedientesCitasUseCase {
 
   private buscarCruces(manager: EntityManager, expedienteId: number, datos: HorarioCitaDto, citaId: number | null = null): Promise<{ fecha_inicio: string; fecha_fin: string }[]> {
     return manager.query(`
-      SELECT to_char(fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
-        to_char(fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin
-      FROM expedientes_citas WHERE expediente_id = $1 AND activo = TRUE
-        AND fecha_inicio < $3::timestamp AND fecha_fin > $2::timestamp
-        AND ($4::integer IS NULL OR id <> $4)
-      ORDER BY fecha_inicio, id
+      SELECT to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
+        to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin
+      FROM citas cita JOIN expedientes_gestiones vinculo ON vinculo.gestion_id = cita.gestion_id
+      WHERE vinculo.expediente_id = $1 AND cita.activo = TRUE
+        AND cita.fecha_inicio < $3::timestamp AND cita.fecha_fin > $2::timestamp
+        AND ($4::integer IS NULL OR cita.id <> $4)
+      ORDER BY cita.fecha_inicio, cita.id
     `, [expedienteId, datos.fecha_inicio, datos.fecha_fin, citaId]);
   }
 
@@ -67,15 +68,15 @@ export class ExpedientesCitasUseCase {
     await this.validarDatos(manager, datos);
     await this.validarDisponibilidad(manager, expedienteId, datos);
     const filas: { id: number }[] = await manager.query(`
-      INSERT INTO expedientes_citas (expediente_id, periodo_id, prioridad_id, gestion_id, fecha_inicio, fecha_fin, profesional_id, estado_id, observaciones, usuario_id)
-      VALUES ($1, $2, $3, $4, $5::timestamp, $6::timestamp, $7, $8, $9, $10) RETURNING id
-    `, [expedienteId, periodoId, datos.prioridad_id, gestionId, datos.fecha_inicio, datos.fecha_fin, datos.profesional_id, datos.id_estado, datos.observaciones, usuarioId]);
+      INSERT INTO citas (periodo_id, prioridad_id, gestion_id, fecha_inicio, fecha_fin, profesional_id, estado_id, observaciones, usuario_id)
+      VALUES ($1, $2, $3, $4::timestamp, $5::timestamp, $6, $7, $8, $9) RETURNING id
+    `, [periodoId, datos.prioridad_id, gestionId, datos.fecha_inicio, datos.fecha_fin, datos.profesional_id, datos.id_estado, datos.observaciones, usuarioId]);
     const id = filas[0].id;
     await manager.query(`
-      INSERT INTO expedientes_citas_estados (expediente_id, cita_id, estado_id, usuario_id, fecha_inicio, fecha_fin)
-      VALUES ($1, $2, $3, $4, $5::timestamp, $6::timestamp)
-    `, [expedienteId, id, datos.id_estado, usuarioId, datos.fecha_inicio, datos.fecha_fin]);
-    await manager.query('UPDATE expedientes_gestiones SET cita_id = $1 WHERE id = $2 AND expediente_id = $3', [id, gestionId, expedienteId]);
+      INSERT INTO citas_estados (cita_id, estado_id, usuario_id, fecha_inicio, fecha_fin)
+      VALUES ($1, $2, $3, $4::timestamp, $5::timestamp)
+    `, [id, datos.id_estado, usuarioId, datos.fecha_inicio, datos.fecha_fin]);
+    await manager.query('UPDATE gestiones SET cita_id = $1 WHERE id = $2', [id, gestionId]);
     return id;
   }
 
@@ -102,7 +103,8 @@ export class ExpedientesCitasUseCase {
         cargo.descripcion || ' - ' || profesional_usuario.nombre AS profesional,
         creador.usuario AS usuario, to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
         to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin, cita.reprogramada, cita.observaciones
-      FROM expedientes_citas cita JOIN expedientes e ON e.id = cita.expediente_id
+      FROM citas cita JOIN expedientes_gestiones vinculo ON vinculo.gestion_id = cita.gestion_id
+      JOIN expedientes e ON e.id = vinculo.expediente_id
       JOIN profesionales profesional ON profesional.id = cita.profesional_id
       JOIN usuarios profesional_usuario ON profesional_usuario.id = profesional.usuario_id
       JOIN m_cargos cargo ON cargo.id = profesional.cargo_id
@@ -114,14 +116,15 @@ export class ExpedientesCitasUseCase {
       WHERE cita.activo = TRUE AND ($1::integer IS NULL OR cita.periodo_id = $1)
         AND ($2::integer IS NULL OR cita.profesional_id = $2)
         AND ($3::integer IS NULL OR (profesional.usuario_id = $3 AND profesional.activo = TRUE))
-        AND ($4::integer IS NULL OR cita.expediente_id = $4)
+        AND ($4::integer IS NULL OR vinculo.expediente_id = $4)
       ORDER BY cita.fecha_inicio DESC, cita.id DESC
     `, [periodoId, profesionalId, usuarioId, expedienteId]);
   }
 
   async historial(id: number, usuarioId: number | null = null) {
     const existe: { existe: boolean }[] = await this.dataSource.query(`
-      SELECT EXISTS (SELECT 1 FROM expedientes_citas cita
+      SELECT EXISTS (SELECT 1 FROM citas cita
+        JOIN expedientes_gestiones vinculo ON vinculo.gestion_id = cita.gestion_id
         JOIN profesionales profesional ON profesional.id = cita.profesional_id
         WHERE cita.id = $1 AND cita.activo = TRUE AND
           ($2::integer IS NULL OR (profesional.usuario_id = $2 AND profesional.activo = TRUE))) AS existe
@@ -132,7 +135,7 @@ export class ExpedientesCitasUseCase {
         estado.descripcion AS estado, usuario.usuario,
         to_char(h.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
         to_char(h.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin
-      FROM expedientes_citas_estados h JOIN m_estados_cita estado ON estado.id = h.estado_id
+      FROM citas_estados h JOIN m_estados_cita estado ON estado.id = h.estado_id
       JOIN usuarios usuario ON usuario.id = h.usuario_id
       WHERE h.cita_id = $1 ORDER BY h.fecha, h.id
     `, [id]);
@@ -146,7 +149,8 @@ export class ExpedientesCitasUseCase {
         to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
         to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin,
         cita.reprogramada, cita.observaciones, e.nombre_completo AS solicitante
-      FROM expedientes_citas cita JOIN expedientes e ON e.id = cita.expediente_id
+      FROM citas cita JOIN expedientes_gestiones vinculo ON vinculo.gestion_id = cita.gestion_id
+      JOIN expedientes e ON e.id = vinculo.expediente_id
       JOIN profesionales profesional ON profesional.id = cita.profesional_id
       JOIN usuarios usuario ON usuario.id = profesional.usuario_id
       JOIN m_cargos cargo ON cargo.id = profesional.cargo_id
@@ -165,7 +169,10 @@ export class ExpedientesCitasUseCase {
           to_char(g.fecha, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha, u.usuario,
           p.descripcion AS periodo, t.descripcion AS tipo, c.descripcion AS tipo_contacto,
           r.descripcion AS resultado, g.medio, g.agendo_cita, g.activo, g.tipo_id, g.tipo_contacto_id, g.resultado_id
-        FROM expedientes_gestiones g JOIN expedientes_citas cita ON cita.id = g.cita_id
+        FROM expedientes_gestiones vinculo
+        JOIN gestiones g ON g.id = vinculo.gestion_id
+        JOIN citas cita ON cita.id = g.cita_id
+        JOIN expedientes_gestiones cita_vinculo ON cita_vinculo.gestion_id = cita.gestion_id AND cita_vinculo.expediente_id = vinculo.expediente_id
         JOIN profesionales profesional ON profesional.id = cita.profesional_id
         JOIN usuarios u ON u.id = g.usuario_id LEFT JOIN m_periodos p ON p.id = g.periodo_id
         JOIN m_gestiones_tipos t ON t.id = g.tipo_id JOIN m_gestiones_tipos_contacto c ON c.id = g.tipo_contacto_id
@@ -181,11 +188,12 @@ export class ExpedientesCitasUseCase {
   async gestionar(id: number, datos: GestionarCitaDto, usuarioId: number, soloPropia: boolean): Promise<void> {
     await this.dataSource.transaction(async manager => {
       const filas: CitaActual[] = await manager.query(`
-        SELECT cita.expediente_id, cita.prioridad_id, cita.profesional_id, cita.estado_id,
+        SELECT vinculo.expediente_id, cita.prioridad_id, cita.profesional_id, cita.estado_id,
           to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
           to_char(cita.fecha_fin, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_fin,
           cita.reprogramada, cita.observaciones
-        FROM expedientes_citas cita JOIN profesionales profesional ON profesional.id = cita.profesional_id
+        FROM citas cita JOIN expedientes_gestiones vinculo ON vinculo.gestion_id = cita.gestion_id
+        JOIN profesionales profesional ON profesional.id = cita.profesional_id
         WHERE cita.id = $1 AND cita.activo = TRUE AND
           ($2::integer IS NULL OR (profesional.usuario_id = $2 AND profesional.activo = TRUE))
         FOR UPDATE OF cita
@@ -208,20 +216,22 @@ export class ExpedientesCitasUseCase {
         if (!validos.length) throw new BadRequestException(`${nombre} no existe o está inactivo.`);
       }
       await manager.query(`
-        UPDATE expedientes_citas SET prioridad_id = $2, fecha_inicio = $3::timestamp, fecha_fin = $4::timestamp,
+        UPDATE citas SET prioridad_id = $2, fecha_inicio = $3::timestamp, fecha_fin = $4::timestamp,
           profesional_id = $5, estado_id = $6, reprogramada = $7 WHERE id = $1
       `, [id, datos.prioridad_id, datos.fecha_inicio, datos.fecha_fin, datos.profesional_id, datos.id_estado, actual.reprogramada || cambioHorario]);
       if (cambioHorario || actual.estado_id !== datos.id_estado) {
         await manager.query(`
-          INSERT INTO expedientes_citas_estados (expediente_id, cita_id, estado_id, usuario_id, fecha_inicio, fecha_fin)
-          VALUES ($1, $2, $3, $4, $5::timestamp, $6::timestamp)
-        `, [actual.expediente_id, id, datos.id_estado, usuarioId, datos.fecha_inicio, datos.fecha_fin]);
+          INSERT INTO citas_estados (cita_id, estado_id, usuario_id, fecha_inicio, fecha_fin)
+          VALUES ($1, $2, $3, $4::timestamp, $5::timestamp)
+        `, [id, datos.id_estado, usuarioId, datos.fecha_inicio, datos.fecha_fin]);
       }
-      await manager.query(`
-        INSERT INTO expedientes_gestiones
-          (tipo_id, tipo_contacto_id, resultado_id, medio, agendo_cita, expediente_id, cita_id, gestion, activo, usuario_id, periodo_id)
-        VALUES ($1, $2, $3, $4, TRUE, $5, $6, $7, TRUE, $8, $9)
-      `, [datos.tipo_id, datos.tipo_contacto_id, datos.resultado_id, datos.medio || null, actual.expediente_id, id, datos.gestion, usuarioId, periodos[0].id]);
+      const gestiones: { id: number }[] = await manager.query(`
+        INSERT INTO gestiones
+          (tipo_id, tipo_contacto_id, resultado_id, medio, agendo_cita, gestion, activo, usuario_id, periodo_id, cita_id)
+        VALUES ($1, $2, $3, $4, TRUE, $5, TRUE, $6, $7, $8) RETURNING id
+      `, [datos.tipo_id, datos.tipo_contacto_id, datos.resultado_id, datos.medio || null, datos.gestion, usuarioId, periodos[0].id, id]);
+      await manager.query('INSERT INTO expedientes_gestiones (expediente_id, gestion_id) VALUES ($1, $2)',
+        [actual.expediente_id, gestiones[0].id]);
     });
   }
 }
