@@ -9,13 +9,14 @@ const campos = [
   'tipo_identificacion_id', 'numero_identificacion',
   'lugar_expedicion_identificacion', 'nombre_completo', 'correo', 'telefono',
   'fecha_nacimiento', 'genero_id', 'acudiente_nombre_completo', 'acudiente_telefono',
-  'acudiente_parentesco', 'motivo_id', 'motivo_descripcion',
+  'acudiente_parentesco_id', 'motivo_id', 'motivo_descripcion',
 ] as const;
 const referencias = [
   ['periodo_id', 'm_periodos', 'El período'],
   ['eps_id', 'eps', 'La EPS'],
   ['tipo_identificacion_id', 'm_tipos_identificacion', 'El tipo de identificación'],
   ['genero_id', 'm_generos', 'El género'],
+  ['acudiente_parentesco_id', 'm_parentescos', 'El parentesco del acudiente'],
   ['motivo_id', 'm_motivos', 'El motivo'],
 ] as const;
 
@@ -47,14 +48,15 @@ export class RemisionesExtUseCase {
   }
 
   async opciones() {
-    const [periodos, eps, tiposIdentificacion, generos, motivos] = await Promise.all([
+    const [periodos, eps, tiposIdentificacion, generos, motivos, parentescos] = await Promise.all([
       this.dataSource.query('SELECT id, descripcion, activo, es_actual FROM m_periodos ORDER BY id DESC'),
       this.dataSource.query('SELECT id, eps AS descripcion, contacto, telefono, correo, activo FROM eps ORDER BY eps, id'),
       this.dataSource.query('SELECT id, descripcion, activo FROM m_tipos_identificacion ORDER BY descripcion, id'),
       this.dataSource.query('SELECT id, descripcion, activo FROM m_generos ORDER BY descripcion, id'),
       this.dataSource.query('SELECT id, descripcion, activo FROM m_motivos ORDER BY descripcion, id'),
+      this.dataSource.query('SELECT id, descripcion, activo FROM m_parentescos ORDER BY descripcion, id'),
     ]);
-    return { periodos, eps, tiposIdentificacion, generos, motivos };
+    return { periodos, eps, tiposIdentificacion, generos, motivos, parentescos };
   }
 
   buscarExpedientes(q: string) {
@@ -62,7 +64,7 @@ export class RemisionesExtUseCase {
       SELECT e.id, estado.descripcion AS estado, e.tipo_identificacion_id,
         identificacion.abreviatura AS tipo_identificacion, e.numero_identificacion, e.lugar_expedicion_identificacion,
         e.nombre_completo, e.correo, e.telefono, to_char(e.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento,
-        e.genero_id, e.info_eps, e.acudiente_nombre_completo, e.acudiente_telefono,
+        e.genero_id, e.info_eps, e.acudiente_nombre_completo, e.acudiente_telefono, e.acudiente_parentesco_id,
         parentesco.descripcion AS acudiente_parentesco
       FROM expedientes e
       JOIN m_estados_expediente estado ON estado.id = e.estado_id
@@ -79,7 +81,8 @@ export class RemisionesExtUseCase {
       SELECT r.*, to_char(r.fecha, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha,
         to_char(r.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento,
         p.descripcion AS periodo, eps.eps, t.descripcion AS tipo_identificacion,
-        g.descripcion AS genero, m.descripcion AS motivo, er.expediente_id, usuario.usuario AS usuario,
+        g.descripcion AS genero, m.descripcion AS motivo, parentesco.descripcion AS acudiente_parentesco,
+        er.expediente_id, usuario.usuario AS usuario,
         estado_expediente.descripcion AS expediente_estado,
         identificacion_expediente.abreviatura AS expediente_tipo_identificacion,
         e.numero_identificacion AS expediente_numero_identificacion, e.nombre_completo AS expediente_nombre_completo
@@ -89,6 +92,7 @@ export class RemisionesExtUseCase {
       JOIN m_tipos_identificacion t ON t.id = r.tipo_identificacion_id
       LEFT JOIN m_generos g ON g.id = r.genero_id
       LEFT JOIN m_motivos m ON m.id = r.motivo_id
+      LEFT JOIN m_parentescos parentesco ON parentesco.id = r.acudiente_parentesco_id
       LEFT JOIN usuarios usuario ON usuario.id = r.usuario_id
       JOIN expedientes_remisiones_ext er ON er.remisiones_ext_id = r.id
       JOIN expedientes e ON e.id = er.expediente_id
@@ -104,10 +108,12 @@ export class RemisionesExtUseCase {
     const rows: object[] = await this.dataSource.query(`
       SELECT r.*, to_char(r.fecha, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha,
         to_char(r.fecha_nacimiento, 'YYYY-MM-DD') AS fecha_nacimiento, er.expediente_id,
+        parentesco.descripcion AS acudiente_parentesco,
         estado_expediente.descripcion AS expediente_estado,
         identificacion_expediente.abreviatura AS expediente_tipo_identificacion,
         e.numero_identificacion AS expediente_numero_identificacion, e.nombre_completo AS expediente_nombre_completo
       FROM remisiones_ext r JOIN expedientes_remisiones_ext er ON er.remisiones_ext_id = r.id
+      LEFT JOIN m_parentescos parentesco ON parentesco.id = r.acudiente_parentesco_id
       JOIN expedientes e ON e.id = er.expediente_id
       JOIN m_estados_expediente estado_expediente ON estado_expediente.id = e.estado_id
       JOIN m_tipos_identificacion identificacion_expediente ON identificacion_expediente.id = e.tipo_identificacion_id
@@ -142,7 +148,7 @@ export class RemisionesExtUseCase {
             to_char(r.updated_at, 'YYYY-MM-DD HH24:MI:SS') AS updated_at,
             er.expediente_id, p.descripcion AS periodo, eps.eps,
             t.descripcion AS tipo_identificacion, g.descripcion AS genero,
-            m.descripcion AS motivo, u.usuario
+            m.descripcion AS motivo, parentesco.descripcion AS acudiente_parentesco, u.usuario
           FROM remisiones_ext r
           JOIN expedientes_remisiones_ext er ON er.remisiones_ext_id = r.id
           JOIN m_periodos p ON p.id = r.periodo_id
@@ -150,6 +156,7 @@ export class RemisionesExtUseCase {
           JOIN m_tipos_identificacion t ON t.id = r.tipo_identificacion_id
           LEFT JOIN m_generos g ON g.id = r.genero_id
           LEFT JOIN m_motivos m ON m.id = r.motivo_id
+          LEFT JOIN m_parentescos parentesco ON parentesco.id = r.acudiente_parentesco_id
           LEFT JOIN usuarios u ON u.id = r.usuario_id
           WHERE r.id = $1 AND ($2::integer IS NULL OR r.usuario_id = $2) FOR UPDATE OF r
         `, [id, propietarioId ?? null]);
@@ -196,7 +203,7 @@ export class RemisionesExtUseCase {
   async crear(dto: CrearRemisionExternaDto, usuarioId: number) {
     const id = await this.dataSource.transaction(async manager => {
       const expedientes: Record<string, unknown>[] = await manager.query(
-        'SELECT tipo_identificacion_id, genero_id, info_eps AS eps_id FROM expedientes WHERE id = $1', [dto.expediente_id],
+        'SELECT tipo_identificacion_id, genero_id, info_eps AS eps_id, acudiente_parentesco_id FROM expedientes WHERE id = $1', [dto.expediente_id],
       );
       if (!expedientes.length) throw new BadRequestException('El expediente no existe.');
       await this.validar(manager, dto, expedientes[0]);

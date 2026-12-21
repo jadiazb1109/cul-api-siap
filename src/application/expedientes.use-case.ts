@@ -46,24 +46,27 @@ export class ExpedientesUseCase {
     return { periodos, estados, profesionales, tiposIdentificacion, estadosCivil, generos, programas, parentescos, eps };
   }
 
-  listar() {
+  listar(usuarioProfesionalId: number | null = null) {
     return this.dataSource.query(`
       SELECT e.id, to_char(e.fecha, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha,
         e.periodo_id, periodo.descripcion AS periodo, e.estado_id, estado.descripcion AS estado,
         e.profesional_id, cargo.descripcion || ' - ' || profesional_usuario.nombre AS profesional,
         profesional_usuario.nombre AS profesional_nombre,
         e.tipo_identificacion_id, identificacion.descripcion AS tipo_identificacion,
-        e.numero_identificacion, e.nombre_completo, programa.descripcion AS programa
+        e.numero_identificacion, e.nombre_completo, programa.descripcion AS programa,
+        e.usuario_id, creador.usuario AS usuario
       FROM expedientes e
       JOIN m_periodos periodo ON periodo.id = e.periodo_id
       JOIN m_estados_expediente estado ON estado.id = e.estado_id
       JOIN profesionales profesional ON profesional.id = e.profesional_id
       JOIN usuarios profesional_usuario ON profesional_usuario.id = profesional.usuario_id
+      JOIN usuarios creador ON creador.id = e.usuario_id
       JOIN m_cargos cargo ON cargo.id = profesional.cargo_id
       JOIN m_tipos_identificacion identificacion ON identificacion.id = e.tipo_identificacion_id
       LEFT JOIN m_programas programa ON programa.id = e.programa_id
+      WHERE ($1::integer IS NULL OR (profesional.usuario_id = $1 AND profesional.activo = TRUE))
       ORDER BY e.fecha DESC, e.id DESC
-    `);
+    `, [usuarioProfesionalId]);
   }
 
   async buscar(id: number) {

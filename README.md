@@ -180,7 +180,11 @@ expedientes, estados, citas, historial de citas, documentos y gestiones sin
 datos iniciales. Antes de registrar expedientes debe existir al menos un
 estado de expediente activo, además de los demás catálogos obligatorios.
 El listado incluye `profesional_nombre` con el nombre del profesional y conserva
-`profesional` con el cargo y el nombre.
+`profesional` con el cargo y el nombre. También incluye `usuario_id` y `usuario`
+del usuario que creó el expediente.
+`GET /api/admin/profesional/expedientes` requiere `expedientes:ver` y un
+profesional activo asociado al usuario; devuelve únicamente sus expedientes
+asignados. Las acciones conservan sus permisos y rutas administrativas habituales.
 Los datos opcionales del acudiente incluyen nombre, teléfono y parentesco.
 El campo opcional `info_eps` contiene el identificador de la tabla `eps`.
 Las EPS inactivas ya asignadas pueden conservarse al modificar un expediente.
@@ -604,6 +608,13 @@ del expediente. Requiere `expedientes:consultar` y `remisiones_ext:ver`; las
 notificaciones de una remisión se consultan mediante su ruta habitual.
 Al crear una remisión desde un expediente se puede conservar la EPS inactiva
 previamente asignada a ese expediente.
+El parentesco del acudiente se guarda en `acudiente_parentesco_id` y referencia
+`m_parentescos`. Se puede conservar un parentesco inactivo ya asignado a la
+remisión o al expediente seleccionado. La migración convierte los textos
+históricos con una coincidencia única, sin distinguir mayúsculas ni espacios
+exteriores; si hay valores sin coincidencia única, se detiene sin descartar datos.
+En la plantilla de correo, `acudiente_parentesco` sigue siendo la descripción
+y `acudiente_parentesco_id` contiene el identificador.
 La búsqueda de expedientes para remisiones incluye el estado y la abreviatura
 del tipo de identificación, además de los datos personales.
 El listado y el detalle de remisiones también incluyen esos datos actuales del

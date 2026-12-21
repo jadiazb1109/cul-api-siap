@@ -15,7 +15,7 @@ const variables: Record<string, string[]> = {
     'eps_contacto', 'eps_telefono', 'eps_correo', 'tipo_identificacion_id',
     'tipo_identificacion', 'numero_identificacion', 'lugar_expedicion_identificacion',
     'nombre_completo', 'correo', 'telefono', 'fecha_nacimiento', 'genero_id', 'genero',
-    'acudiente_nombre_completo', 'acudiente_telefono', 'acudiente_parentesco',
+    'acudiente_nombre_completo', 'acudiente_telefono', 'acudiente_parentesco_id', 'acudiente_parentesco',
     'motivo_id', 'motivo', 'motivo_descripcion', 'activo', 'usuario_id', 'usuario',
     'created_at', 'updated_at',
   ],

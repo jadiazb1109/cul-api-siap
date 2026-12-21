@@ -92,8 +92,8 @@ export class RemisionExternaDto {
   @Transform(texto) @IsString() @MinLength(1) @MaxLength(500)
   acudiente_telefono: string;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(500)
-  acudiente_parentesco: string;
+  @IsInt() @Min(1) @Max(2147483647)
+  acudiente_parentesco_id: number;
 
   @IsInt() @Min(1) @Max(2147483647)
   motivo_id: number;

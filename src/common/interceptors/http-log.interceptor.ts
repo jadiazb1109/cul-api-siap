@@ -95,7 +95,7 @@ export class HttpLogInterceptor implements NestInterceptor {
 
   private esSolicitudAsesoria(request: Request): boolean {
     return /^\/api\/(?:general|admin)\/solicitudes-asesoria(?:\/|$|-opciones\/?$)/i.test(request.path) ||
-      /^\/api\/admin\/profesional\/(?:solicitudes|citas|remisiones-ext)(?:\/|$)/i.test(request.path) ||
+      /^\/api\/admin\/profesional\/(?:solicitudes|citas|remisiones-ext|expedientes)(?:\/|$)/i.test(request.path) ||
       /^\/api\/admin\/expedientes(?:\/|$|-opciones\/?$)/i.test(request.path) ||
       /^\/api\/admin\/remisiones-ext(?:\/|$)/i.test(request.path) ||
       /^\/api\/admin\/agenda\/citas(?:\/|$)/i.test(request.path);
@@ -114,7 +114,7 @@ export class HttpLogInterceptor implements NestInterceptor {
       return '/api/admin/profesional/remisiones-ext';
     }
     if (/^\/api\/admin\/agenda\/citas(?:\/|$)/.test(path)) return '/api/admin/agenda/citas';
-    if (/^\/api\/admin\/profesional\/(?:solicitudes|citas)\/?$/.test(path)) return path.replace(/\/$/, '');
+    if (/^\/api\/admin\/profesional\/(?:solicitudes|citas|expedientes)\/?$/.test(path)) return path.replace(/\/$/, '');
     if (/^\/api\/admin\/profesional\/citas\/\d+\/gestion\/?$/.test(path)) return '/api/admin/profesional/citas/:id/gestion';
     const base = path.startsWith('/api/general/') ? '/api/general/solicitudes-asesoria' : '/api/admin/solicitudes-asesoria';
     if (path.endsWith('-opciones') || path.endsWith('-opciones/')) return base + '-opciones';
