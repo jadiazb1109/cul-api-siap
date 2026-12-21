@@ -25,6 +25,14 @@ export class ProfesionalActualController {
     return this.profesional.listarSolicitudes(request.usuario.sub);
   }
 
+  @Get('expedientes')
+  @UseGuards(PermisosGuard)
+  @RequierePermiso({ pagina_id: 12, codigo: 'expedientes:ver', requiere_configuracion: true })
+  @ApiOperation({ summary: 'Listar expedientes asignados al profesional autenticado' })
+  expedientes(@Req() request: Request & { usuario: JwtPayload }) {
+    return this.profesional.listarExpedientes(request.usuario.sub);
+  }
+
   @Get('solicitudes/:id/test')
   @Header('Cache-Control', 'no-store')
   @UseGuards(PermisosGuard)

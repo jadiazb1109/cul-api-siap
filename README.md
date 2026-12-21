@@ -179,12 +179,26 @@ El inventario asigna los permisos al rol 1. La migración crea las tablas de
 expedientes, estados, citas, historial de citas, documentos y gestiones sin
 datos iniciales. Antes de registrar expedientes debe existir al menos un
 estado de expediente activo, además de los demás catálogos obligatorios.
+El listado incluye `profesional_nombre` con el nombre del profesional y conserva
+`profesional` con el cargo y el nombre. También incluye `usuario_id` y `usuario`
+del usuario que creó el expediente.
+`GET /api/admin/profesional/expedientes` requiere `expedientes:ver` y un
+profesional activo asociado al usuario; devuelve únicamente sus expedientes
+asignados. Las acciones conservan sus permisos y rutas administrativas habituales.
+Los datos opcionales del acudiente incluyen nombre, teléfono y parentesco.
+El campo opcional `info_eps` contiene el identificador de la tabla `eps`.
+Las EPS inactivas ya asignadas pueden conservarse al modificar un expediente.
+Parentescos usa la página 29 y los permisos `parentescos:ver`, `:adicionar`,
+`:modificar`, `:consultar` y `:exportar`; el catálogo se crea sin registros.
+Un parentesco inactivo previamente asignado se conserva al editar el expediente.
 Cada tipo y número de identificación identifica un único expediente; el usuario
 y la fecha se registran automáticamente. Los cambios de estado quedan en el
 historial. Las citas de expedientes aparecen también en la agenda del
 profesional asignado; sus acciones requieren los permisos correspondientes.
 Los cuerpos y errores de las rutas de expedientes y citas de agenda no se
 almacenan en la auditoría.
+Tampoco se almacenan los cuerpos, respuestas ni parámetros de búsqueda de
+las rutas de remisiones externas.
 La consulta del expediente organiza los datos, documentos, gestiones, citas
 y solicitudes relacionadas en pestañas. Cada pestaña relacionada requiere su
 permiso de visualización; las solicitudes corresponden a su `expediente_id`.
@@ -204,7 +218,7 @@ profesional por usuario, relacionado con un cargo. La baja se realiza mediante
 conservar la visualización de relaciones existentes; la aplicación permite
 seleccionar únicamente los activos. La migración crea `profesionales` al iniciar la API.
 
-Motivos de solicitud usa la página 17 y la ruta `admin/motivos-solicitud`, con
+Motivos usa la página 17 y conserva la ruta `admin/motivos-solicitud`, con
 los permisos `motivos_solicitud:ver`, `motivos_solicitud:adicionar`,
 `motivos_solicitud:modificar`, `motivos_solicitud:consultar` y
 `motivos_solicitud:exportar`. La API permite listar, consultar, crear y
@@ -545,6 +559,79 @@ npm run start
 previa. No existe actualmente un script `start:prod`.
 
 ## Migraciones de base de datos
+
+La migración de remisiones externas renombra `m_motivos_solicitud` a
+`m_motivos`, preservando las referencias de solicitudes, y crea las tablas de
+EPS, remisiones, vínculos con expedientes y registro de notificaciones.
+Una migración posterior renombra `remisiones_ext_eps` a `eps` y convierte
+`expedientes.info_eps` en una referencia a ese catálogo. Los valores históricos
+de texto se asocian por nombre, sin distinguir mayúsculas ni espacios extremos;
+si alguno no tiene una coincidencia única, la migración se detiene sin cambios
+para que se corrija el catálogo o el valor antes de reintentar.
+La página EPS (`admin/eps`, ID 30) tiene los permisos `eps:ver`,
+`eps:adicionar`, `eps:consultar`, `eps:modificar` y `eps:exportar`. Una
+migración traslada los permisos anteriores `remisiones_ext_eps:*` y conserva
+sus asignaciones a roles. Los permisos `remisiones_ext:*` permanecen en la
+página de remisiones externas (ID 28). El rol administrador inicial recibe
+los permisos de ambas páginas.
+`remisiones_ext:eliminar` permite desactivar una remisión mediante
+`DELETE /api/admin/remisiones-ext/:id`; el registro se conserva con `activo`
+en falso. La creación y modificación no aceptan el campo `activo`.
+Las remisiones inactivas pueden consultarse, pero no modificarse, notificarse
+ni eliminarse nuevamente.
+Los documentos de cada remisión se vinculan por `remisiones_ext_documentos`
+y utilizan el almacenamiento y tipos de documento existentes. Las rutas
+`GET /api/admin/remisiones-ext/documentos/tipos`, `GET` y `POST
+/api/admin/remisiones-ext/:remisionId/documentos`, `GET
+/api/admin/remisiones-ext/:remisionId/documentos/:id/contenido` y `DELETE
+/api/admin/remisiones-ext/:remisionId/documentos/:id` requieren los permisos
+`remisiones_ext_documentos:adicionar`, `:ver` o `:eliminar` según la acción;
+adicionar y eliminar también requieren `:ver`. Los archivos admitidos y el
+límite de 20 MB son los mismos que en solicitudes y expedientes. La eliminación
+es lógica y conserva el archivo. No se pueden agregar ni eliminar documentos de
+una remisión inactiva.
+Todos los campos de la remisión son obligatorios al crearla o modificarla;
+los registros históricos incompletos deben completarse antes de guardar cambios.
+Los campos `eps_contacto`, `eps_telefono` y `eps_correo` conservan los datos
+de contacto de la EPS separados de los datos del solicitante. `usuario_id`
+identifica al usuario autenticado que creó la remisión. En las remisiones
+anteriores el usuario permanece sin asignar y los datos de EPS se completan
+al modificarlas.
+Las rutas equivalentes bajo `/api/admin/profesional/remisiones-ext` requieren
+un profesional activo y los mismos permisos de remisiones y documentos.
+El listado y las operaciones por remisión se limitan a las creadas por el
+usuario autenticado, incluidas las inactivas; las históricas sin usuario no
+aparecen. La búsqueda al adicionar incluye todos los expedientes. Las rutas
+administrativas generales mantienen su alcance sin filtro por creador.
+`GET /api/admin/expedientes/:id/remisiones` lista solo las remisiones activas
+del expediente. Requiere `expedientes:consultar` y `remisiones_ext:ver`; las
+notificaciones de una remisión se consultan mediante su ruta habitual.
+Al crear una remisión desde un expediente se puede conservar la EPS inactiva
+previamente asignada a ese expediente.
+El parentesco del acudiente se guarda en `acudiente_parentesco_id` y referencia
+`m_parentescos`. Se puede conservar un parentesco inactivo ya asignado a la
+remisión o al expediente seleccionado. La migración convierte los textos
+históricos con una coincidencia única, sin distinguir mayúsculas ni espacios
+exteriores; si hay valores sin coincidencia única, se detiene sin descartar datos.
+En la plantilla de correo, `acudiente_parentesco` sigue siendo la descripción
+y `acudiente_parentesco_id` contiene el identificador.
+La búsqueda de expedientes para remisiones incluye el estado y la abreviatura
+del tipo de identificación, además de los datos personales.
+El listado y el detalle de remisiones también incluyen esos datos actuales del
+expediente con el prefijo `expediente_`, separados de los datos de la remisión.
+`GET /api/admin/remisiones-ext/:id/notificaciones` devuelve fecha, correo y
+usuario de las notificaciones registradas y requiere `remisiones_ext:ver`.
+`POST /api/admin/remisiones-ext/:id/notificaciones` requiere
+`remisiones_ext:notificar` y recibe `{ "correo": "destinatario@ejemplo.com" }`.
+Envía la plantilla configurable `remision_externa` a ese correo y a las copias
+configuradas, y registra el usuario autenticado; no permite remisiones eliminadas
+ni una plantilla inactiva. La plantilla inicial incluye todos los campos de la
+remisión; sus variables disponibles aparecen en el editor de notificaciones.
+Las copias reciben los mismos datos sensibles que la EPS y son visibles entre
+destinatarios. Los registros históricos no tienen usuario asociado.
+La aceptación SMTP no garantiza entrega. Si se pierde la respuesta o falla el
+registro después de aceptar el correo, verifique con el destinatario antes de
+reintentar: el envío y el historial no pueden confirmarse atómicamente.
 
 Las migraciones están en `src/infrastructure/db/migrations` y el datasource en
 `src/infrastructure/db/postgres.ts`. TypeORM ejecuta las migraciones pendientes

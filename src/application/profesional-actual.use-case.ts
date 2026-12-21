@@ -5,6 +5,7 @@ import { ProfesionalEntity } from '../infrastructure/db/entities/profesional.ent
 import { SolicitudesAsesoriaUseCase } from './solicitudes-asesoria.use-case';
 import { SolicitudesCitasUseCase } from './solicitudes-citas.use-case';
 import { ExpedientesCitasUseCase } from './expedientes-citas.use-case';
+import { ExpedientesUseCase } from './expedientes.use-case';
 import { consultarRespuestasPrueba, consultarResultadoPrueba, desactivarPruebaSolicitud, listarPruebasRealizadas } from './resultados-pruebas';
 import { consultarPruebaSolicitud, guardarTestSolicitud, listarOpcionesTestSolicitud, RespuestaPrueba } from './prueba-solicitud';
 import { enviarInvitacionTest } from './invitacion-test';
@@ -18,9 +19,10 @@ export class ProfesionalActualUseCase {
     private readonly citas: SolicitudesCitasUseCase,
     private readonly citasExpediente: ExpedientesCitasUseCase,
     private readonly correo: CorreoService,
+    private readonly expedientes: ExpedientesUseCase,
   ) {}
 
-  private async exigirProfesional(usuarioId: number, manager = this.dataSource.manager): Promise<void> {
+  async exigirProfesional(usuarioId: number, manager = this.dataSource.manager): Promise<void> {
     if (!await manager.getRepository(ProfesionalEntity).existsBy({ usuario_id: usuarioId, activo: true })) {
       throw new ForbiddenException('Su usuario no tiene un profesional activo asociado.');
     }
@@ -29,6 +31,11 @@ export class ProfesionalActualUseCase {
   async listarSolicitudes(usuarioId: number) {
     await this.exigirProfesional(usuarioId);
     return this.solicitudes.listarProfesional(usuarioId);
+  }
+
+  async listarExpedientes(usuarioId: number) {
+    await this.exigirProfesional(usuarioId);
+    return this.expedientes.listar(usuarioId);
   }
 
   private consultarTestPropio<T>(usuarioId: number, solicitudId: number, consultar: (manager: EntityManager) => Promise<T>,

@@ -1,6 +1,6 @@
 import { Column, CreateDateColumn, Entity, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
 
-@Entity('m_motivos_solicitud')
+@Entity('m_motivos')
 export class MotivoSolicitudEntity {
   @PrimaryGeneratedColumn()
   id: number;
