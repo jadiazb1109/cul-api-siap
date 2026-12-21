@@ -2,6 +2,27 @@ import { MigrationInterface, QueryRunner } from 'typeorm';
 
 export class NotificacionRemisionExterna1815000000000 implements MigrationInterface {
   async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query('LOCK TABLE paginas IN EXCLUSIVE MODE');
+    await queryRunner.query(`
+      DO $$
+      BEGIN
+        IF EXISTS (SELECT 1 FROM paginas WHERE (id = 28 AND ruta IS DISTINCT FROM 'admin/remisiones-ext')
+          OR (ruta = 'admin/remisiones-ext' AND id <> 28)) THEN
+          RAISE EXCEPTION 'La página o ruta de remisiones externas pertenece a otra página';
+        END IF;
+      END $$
+    `);
+    const paginas: { id: number }[] = await queryRunner.query(`
+      INSERT INTO paginas (id, titulo, ruta, descripcion, activo)
+      VALUES (28, 'REMISIONES EXTERNAS', 'admin/remisiones-ext', 'Administra las remisiones externas', TRUE)
+      ON CONFLICT (id) DO NOTHING RETURNING id
+    `);
+    if (paginas.length) {
+      await queryRunner.query(`
+        SELECT setval(pg_get_serial_sequence('paginas', 'id'),
+          GREATEST((SELECT MAX(id) FROM paginas), nextval(pg_get_serial_sequence('paginas', 'id'))))
+      `);
+    }
     await queryRunner.query('ALTER TABLE remisiones_ext_notificaciones ALTER COLUMN correo TYPE VARCHAR(255)');
     await queryRunner.query(`
       ALTER TABLE remisiones_ext_notificaciones ADD COLUMN usuario_id INTEGER

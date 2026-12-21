@@ -573,7 +573,8 @@ La página EPS (`admin/eps`, ID 30) tiene los permisos `eps:ver`,
 migración traslada los permisos anteriores `remisiones_ext_eps:*` y conserva
 sus asignaciones a roles. Los permisos `remisiones_ext:*` permanecen en la
 página de remisiones externas (ID 28). El rol administrador inicial recibe
-los permisos de ambas páginas.
+los permisos de ambas páginas. La migración de su notificación registra la
+página de remisiones si falta y se detiene ante un conflicto de ID o ruta.
 `remisiones_ext:eliminar` permite desactivar una remisión mediante
 `DELETE /api/admin/remisiones-ext/:id`; el registro se conserva con `activo`
 en falso. La creación y modificación no aceptan el campo `activo`.
