@@ -55,6 +55,14 @@ export class CorreoService {
       `${prueba.replace(/[\r\n]/g, ' ')} pendiente por aplicar - SIAP`, { solicitante, prueba, enlace });
   }
 
+  cargarNotificacionRemision(manager: EntityManager): Promise<PlantillaCorreo | null> {
+    return this.cargarNotificacion('remision_externa', manager);
+  }
+
+  async enviarRemision(destinatario: string, id: number, variables: Record<string, string>, plantilla: PlantillaCorreo): Promise<void> {
+    await this.enviarPlantilla(plantilla, destinatario, `Remisión externa #${id} - SIAP`, variables, 'remision_externa');
+  }
+
   private async cargarNotificacion(codigo: string, manager?: EntityManager): Promise<PlantillaCorreo | null> {
     const [notificacion]: { plantilla: string; activo: boolean; correos: string[] }[] = await (manager ?? this.dataSource).query(`
       SELECT n.plantilla, n.activo, ARRAY(

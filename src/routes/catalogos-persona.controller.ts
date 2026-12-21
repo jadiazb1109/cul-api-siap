@@ -4,7 +4,7 @@ import { CatalogosGestionUseCase } from '../application/catalogos-gestion.use-ca
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
 import { CatalogoGestionEntity } from '../infrastructure/db/entities/catalogos-gestion.entity';
-import { EstadoCivilEntity, GeneroEntity } from '../infrastructure/db/entities/catalogos-persona.entity';
+import { EstadoCivilEntity, GeneroEntity, ParentescoEntity } from '../infrastructure/db/entities/catalogos-persona.entity';
 import { ApiCatalogoGestion } from '../swagger/catalogos-gestion.swagger';
 import { CatalogoGestionDto, CatalogoGestionIdDto } from './dto/catalogos-gestion.dto';
 
@@ -82,5 +82,41 @@ export class GenerosController {
   @ApiCatalogoGestion('actualizar', 'un género')
   async actualizar(@Param() params: CatalogoGestionIdDto, @Body() dto: CatalogoGestionDto) {
     return respuesta(await this.useCase.actualizar(GeneroEntity, params.id, dto));
+  }
+}
+
+@Controller('admin')
+@ApiTags('Parentescos')
+@ApiBearerAuth('bearer')
+@ApiUnauthorizedResponse({ description: 'Token no proporcionado, inválido o expirado' })
+@UseGuards(JwtAuthGuard, PermisosGuard)
+export class ParentescosController {
+  constructor(private readonly useCase: CatalogosGestionUseCase) {}
+
+  @Get('parentescos')
+  @RequierePermiso({ pagina_id: 29, codigo: 'parentescos:ver', requiere_configuracion: true })
+  @ApiCatalogoGestion('listar', 'parentescos')
+  async listar() { return (await this.useCase.listar(ParentescoEntity)).map(respuesta); }
+
+  @Get('parentescos-activos')
+  @RequierePermiso({ pagina_id: 29, codigo: 'parentescos:ver', requiere_configuracion: true })
+  @ApiCatalogoGestion('activos', 'parentescos')
+  async activos() { return (await this.useCase.listar(ParentescoEntity, true)).map(respuesta); }
+
+  @Get('parentescos/:id')
+  @RequierePermiso({ pagina_id: 29, codigo: 'parentescos:consultar', requiere_configuracion: true })
+  @ApiCatalogoGestion('buscar', 'un parentesco')
+  async buscar(@Param() params: CatalogoGestionIdDto) { return respuesta(await this.useCase.buscar(ParentescoEntity, params.id)); }
+
+  @Post('parentescos')
+  @RequierePermiso({ pagina_id: 29, codigo: 'parentescos:adicionar', requiere_configuracion: true })
+  @ApiCatalogoGestion('crear', 'un parentesco')
+  async crear(@Body() dto: CatalogoGestionDto) { return respuesta(await this.useCase.crear(ParentescoEntity, dto)); }
+
+  @Put('parentescos/:id')
+  @RequierePermiso({ pagina_id: 29, codigo: 'parentescos:modificar', requiere_configuracion: true })
+  @ApiCatalogoGestion('actualizar', 'un parentesco')
+  async actualizar(@Param() params: CatalogoGestionIdDto, @Body() dto: CatalogoGestionDto) {
+    return respuesta(await this.useCase.actualizar(ParentescoEntity, params.id, dto));
   }
 }

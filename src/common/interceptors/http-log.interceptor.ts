@@ -95,8 +95,9 @@ export class HttpLogInterceptor implements NestInterceptor {
 
   private esSolicitudAsesoria(request: Request): boolean {
     return /^\/api\/(?:general|admin)\/solicitudes-asesoria(?:\/|$|-opciones\/?$)/i.test(request.path) ||
-      /^\/api\/admin\/profesional\/(?:solicitudes|citas)(?:\/|$)/i.test(request.path) ||
+      /^\/api\/admin\/profesional\/(?:solicitudes|citas|remisiones-ext)(?:\/|$)/i.test(request.path) ||
       /^\/api\/admin\/expedientes(?:\/|$|-opciones\/?$)/i.test(request.path) ||
+      /^\/api\/admin\/remisiones-ext(?:\/|$)/i.test(request.path) ||
       /^\/api\/admin\/agenda\/citas(?:\/|$)/i.test(request.path);
   }
 
@@ -104,6 +105,13 @@ export class HttpLogInterceptor implements NestInterceptor {
     const path = request.path.toLowerCase();
     if (/^\/api\/admin\/expedientes(?:\/|$|-opciones\/?$)/.test(path)) {
       return path.endsWith('-opciones') ? '/api/admin/expedientes-opciones' : '/api/admin/expedientes/:id';
+    }
+    if (/^\/api\/admin\/remisiones-ext(?:\/|$)/.test(path)) {
+      if (/\/(?:expedientes|opciones)\/?$/.test(path)) return path.replace(/\/$/, '');
+      return '/api/admin/remisiones-ext/:id';
+    }
+    if (/^\/api\/admin\/profesional\/remisiones-ext(?:\/|$)/.test(path)) {
+      return '/api/admin/profesional/remisiones-ext';
     }
     if (/^\/api\/admin\/agenda\/citas(?:\/|$)/.test(path)) return '/api/admin/agenda/citas';
     if (/^\/api\/admin\/profesional\/(?:solicitudes|citas)\/?$/.test(path)) return path.replace(/\/$/, '');

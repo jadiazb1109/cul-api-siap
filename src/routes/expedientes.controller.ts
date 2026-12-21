@@ -3,6 +3,7 @@ import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags, ApiUnauthorizedResponse 
 import { Request } from 'express';
 import { ExpedientesUseCase } from '../application/expedientes.use-case';
 import { PermisosUsuarioUseCase } from '../application/permisos-usuario.use-case';
+import { RemisionesExtUseCase } from '../application/remisiones-ext.use-case';
 import { SolicitudesAsesoriaUseCase } from '../application/solicitudes-asesoria.use-case';
 import { JwtAuthGuard, JwtPayload } from '../auth/jwt-auth.guard';
 import { PermisosGuard, RequierePermiso } from '../auth/permisos.guard';
@@ -14,12 +15,13 @@ export const cuerpoExpediente = {
   required: ['periodo_id', 'estado_id', 'profesional_id', 'tipo_identificacion_id', 'numero_identificacion', 'nombre_completo'],
   properties: Object.fromEntries([
     ...['periodo_id', 'estado_id', 'profesional_id', 'tipo_identificacion_id'].map(campo => [campo, { type: 'integer', minimum: 1 }]),
-    ...['estado_civil_id', 'genero_id', 'programa_id'].map(campo => [campo, { type: 'integer', minimum: 1, nullable: true }]),
+    ...['estado_civil_id', 'genero_id', 'programa_id', 'acudiente_parentesco_id', 'info_eps'].map(campo => [campo, { type: 'integer', minimum: 1, nullable: true }]),
     ...[
       ['numero_identificacion', 40], ['lugar_expedicion_identificacion', 180], ['nombre_completo', 180],
       ['semestre', 40], ['correo', 160], ['telefono', 30], ['direccion', 250], ['info_conquien_vive', 255],
+      ['acudiente_nombre_completo', 500], ['acudiente_telefono', 500],
       ['info_cuantos_hijos', 10], ['info_familia_cambios_factor', 255], ['info_familia_dinamica', 255],
-      ['info_seguridad_medica', 255], ['info_eps', 100], ['info_diagnostico', 255], ['info_tratamiento', 255],
+      ['info_seguridad_medica', 255], ['info_diagnostico', 255], ['info_tratamiento', 255],
     ].map(([campo, longitud]) => [campo, { type: 'string', maxLength: longitud, nullable: true }]),
     ['fecha_nacimiento', { type: 'string', format: 'date', nullable: true }],
     ['info_sisben', { type: 'boolean', nullable: true }],
@@ -36,6 +38,7 @@ export class ExpedientesController {
     private readonly expedientes: ExpedientesUseCase,
     private readonly solicitudes: SolicitudesAsesoriaUseCase,
     private readonly permisos: PermisosUsuarioUseCase,
+    private readonly remisiones: RemisionesExtUseCase,
   ) {}
 
   @Get('expedientes')
@@ -65,6 +68,18 @@ export class ExpedientesController {
       permiso => permiso.pagina_id === 11 && permiso.codigo === 'solicitudes_asesoria:ver',
     )) throw new ForbiddenException('No tiene permiso para ver solicitudes');
     return this.solicitudes.listarPorExpediente(params.id);
+  }
+
+  @Get('expedientes/:id/remisiones')
+  @RequierePermiso({ pagina_id: 12, codigo: 'expedientes:consultar', requiere_configuracion: true })
+  @ApiOperation({ summary: 'Listar remisiones activas relacionadas con el expediente' })
+  async remisionesExpediente(@Param() params: ExpedienteIdDto, @Req() request: Request & { usuario: JwtPayload }) {
+    const contexto = await this.permisos.obtener(request.usuario.sub);
+    if (!contexto.paginas_configuradas.includes(28) || !contexto.permisos.some(
+      permiso => permiso.pagina_id === 28 && permiso.codigo === 'remisiones_ext:ver',
+    )) throw new ForbiddenException('No tiene permiso para ver remisiones externas');
+    await this.expedientes.buscar(params.id);
+    return this.remisiones.listar(undefined, params.id);
   }
 
   @Get('expedientes/:id')

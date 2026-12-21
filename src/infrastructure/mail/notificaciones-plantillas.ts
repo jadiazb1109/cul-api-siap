@@ -10,6 +10,15 @@ const variables: Record<string, string[]> = {
   test_pendiente: ['solicitante', 'prueba', 'enlace'],
   usuario_creado: ['nombre', 'usuario', 'clave', 'enlace'],
   usuario_clave_restablecida: ['nombre', 'usuario', 'clave', 'enlace'],
+  remision_externa: [
+    'id', 'fecha', 'expediente_id', 'periodo_id', 'periodo', 'eps_id', 'eps',
+    'eps_contacto', 'eps_telefono', 'eps_correo', 'tipo_identificacion_id',
+    'tipo_identificacion', 'numero_identificacion', 'lugar_expedicion_identificacion',
+    'nombre_completo', 'correo', 'telefono', 'fecha_nacimiento', 'genero_id', 'genero',
+    'acudiente_nombre_completo', 'acudiente_telefono', 'acudiente_parentesco',
+    'motivo_id', 'motivo', 'motivo_descripcion', 'activo', 'usuario_id', 'usuario',
+    'created_at', 'updated_at',
+  ],
 };
 
 export function variablesPlantillaNotificacion(codigo: string | null): string[] {

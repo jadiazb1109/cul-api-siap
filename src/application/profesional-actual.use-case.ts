@@ -20,7 +20,7 @@ export class ProfesionalActualUseCase {
     private readonly correo: CorreoService,
   ) {}
 
-  private async exigirProfesional(usuarioId: number, manager = this.dataSource.manager): Promise<void> {
+  async exigirProfesional(usuarioId: number, manager = this.dataSource.manager): Promise<void> {
     if (!await manager.getRepository(ProfesionalEntity).existsBy({ usuario_id: usuarioId, activo: true })) {
       throw new ForbiddenException('Su usuario no tiene un profesional activo asociado.');
     }

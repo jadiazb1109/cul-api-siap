@@ -8,6 +8,7 @@ const campos = [
   'genero_id', 'programa_id', 'semestre', 'correo', 'telefono', 'direccion', 'info_conquien_vive',
   'info_cuantos_hijos', 'info_familia_cambios_factor', 'info_familia_dinamica', 'info_seguridad_medica',
   'info_sisben', 'info_eps', 'info_diagnostico', 'info_tratamiento',
+  'acudiente_nombre_completo', 'acudiente_telefono', 'acudiente_parentesco_id',
 ] as const;
 
 const referencias = [
@@ -18,6 +19,8 @@ const referencias = [
   ['estado_civil_id', 'm_estados_civil', 'El estado civil'],
   ['genero_id', 'm_generos', 'El género'],
   ['programa_id', 'm_programas', 'El programa'],
+  ['acudiente_parentesco_id', 'm_parentescos', 'El parentesco'],
+  ['info_eps', 'eps', 'La EPS'],
 ] as const;
 
 @Injectable()
@@ -25,7 +28,7 @@ export class ExpedientesUseCase {
   constructor(private readonly dataSource: DataSource) {}
 
   async opciones() {
-    const [periodos, estados, profesionales, tiposIdentificacion, estadosCivil, generos, programas] = await Promise.all([
+    const [periodos, estados, profesionales, tiposIdentificacion, estadosCivil, generos, programas, parentescos, eps] = await Promise.all([
       this.dataSource.query('SELECT id, descripcion, activo, es_actual FROM m_periodos ORDER BY id DESC'),
       this.dataSource.query('SELECT id, descripcion, activo FROM m_estados_expediente ORDER BY descripcion, id'),
       this.dataSource.query(`
@@ -37,8 +40,10 @@ export class ExpedientesUseCase {
       this.dataSource.query('SELECT id, descripcion, activo FROM m_estados_civil ORDER BY descripcion, id'),
       this.dataSource.query('SELECT id, descripcion, activo FROM m_generos ORDER BY descripcion, id'),
       this.dataSource.query('SELECT id, descripcion, activo FROM m_programas ORDER BY descripcion, id'),
+      this.dataSource.query('SELECT id, descripcion, activo FROM m_parentescos ORDER BY descripcion, id'),
+      this.dataSource.query('SELECT id, eps AS descripcion, activo FROM eps ORDER BY eps, id'),
     ]);
-    return { periodos, estados, profesionales, tiposIdentificacion, estadosCivil, generos, programas };
+    return { periodos, estados, profesionales, tiposIdentificacion, estadosCivil, generos, programas, parentescos, eps };
   }
 
   listar() {
@@ -46,6 +51,7 @@ export class ExpedientesUseCase {
       SELECT e.id, to_char(e.fecha, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha,
         e.periodo_id, periodo.descripcion AS periodo, e.estado_id, estado.descripcion AS estado,
         e.profesional_id, cargo.descripcion || ' - ' || profesional_usuario.nombre AS profesional,
+        profesional_usuario.nombre AS profesional_nombre,
         e.tipo_identificacion_id, identificacion.descripcion AS tipo_identificacion,
         e.numero_identificacion, e.nombre_completo, programa.descripcion AS programa
       FROM expedientes e
@@ -84,7 +90,7 @@ export class ExpedientesUseCase {
     `, [id]);
   }
 
-  private async validarReferencias(manager: EntityManager, datos: GuardarExpedienteDto, anterior?: Record<string, unknown>) {
+  private async validarReferencias(manager: EntityManager, datos: GuardarExpedienteDto, anterior?: GuardarExpedienteDto) {
     for (const [campo, tabla, etiqueta] of referencias) {
       const id = datos[campo];
       if (id == null) continue;
@@ -92,12 +98,16 @@ export class ExpedientesUseCase {
         `SELECT id FROM ${tabla} WHERE id = $1 AND (activo = TRUE OR id = $2)`,
         [id, anterior?.[campo] ?? null],
       );
-      if (!filas.length) throw new BadRequestException(`${etiqueta} no existe o está inactivo.`);
+      if (!filas.length) throw new BadRequestException(`${etiqueta} no existe o está ${campo === 'info_eps' ? 'inactiva' : 'inactivo'}.`);
     }
   }
 
-  private valores(datos: GuardarExpedienteDto): (string | number | boolean | null)[] {
-    return campos.map(campo => datos[campo] ?? null);
+  private valores(datos: GuardarExpedienteDto, anterior?: GuardarExpedienteDto): (string | number | boolean | null)[] {
+    return campos.map(campo => {
+      if ((campo === 'acudiente_nombre_completo' || campo === 'acudiente_telefono' || campo === 'acudiente_parentesco_id' || campo === 'info_eps')
+          && datos[campo] === undefined) return anterior?.[campo] ?? null;
+      return datos[campo] ?? null;
+    });
   }
 
   async crear(datos: GuardarExpedienteDto, usuarioId: number) {
@@ -124,12 +134,12 @@ export class ExpedientesUseCase {
   async actualizar(id: number, datos: GuardarExpedienteDto, usuarioId: number) {
     try {
       await this.dataSource.transaction(async manager => {
-        const filas: Record<string, unknown>[] = await manager.query('SELECT * FROM expedientes WHERE id = $1 FOR UPDATE', [id]);
+        const filas: GuardarExpedienteDto[] = await manager.query('SELECT * FROM expedientes WHERE id = $1 FOR UPDATE', [id]);
         if (!filas.length) throw new NotFoundException('El expediente no existe.');
         await this.validarReferencias(manager, datos, filas[0]);
         await manager.query(
           `UPDATE expedientes SET ${campos.map((campo, i) => `${campo} = $${i + 2}`).join(', ')} WHERE id = $1`,
-          [id, ...this.valores(datos)],
+          [id, ...this.valores(datos, filas[0])],
         );
         if (filas[0].estado_id !== datos.estado_id) {
           await manager.query('INSERT INTO expedientes_estados (expediente_id, estado_id, usuario_id) VALUES ($1, $2, $3)', [id, datos.estado_id, usuarioId]);

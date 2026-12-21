@@ -108,7 +108,7 @@ import { SolicitudesGestionesController } from './routes/solicitudes-gestiones.c
 import { ProfesionalActualUseCase } from './application/profesional-actual.use-case';
 import { ProfesionalActualController } from './routes/profesional-actual.controller';
 import { AgendaController } from './routes/agenda.controller';
-import { EstadosCivilController, GenerosController } from './routes/catalogos-persona.controller';
+import { EstadosCivilController, GenerosController, ParentescosController } from './routes/catalogos-persona.controller';
 import { ExpedientesController } from './routes/expedientes.controller';
 import { ExpedientesUseCase } from './application/expedientes.use-case';
 import { DocumentosArchivoService } from './infrastructure/storage/documentos-archivo.service';
@@ -119,6 +119,11 @@ import { ExpedientesGestionesUseCase } from './application/expedientes-gestiones
 import { ExpedientesGestionesController } from './routes/expedientes-gestiones.controller';
 import { NotificacionesUseCase } from './application/notificaciones.use-case';
 import { NotificacionesController } from './routes/notificaciones.controller';
+import { RemisionesExtUseCase } from './application/remisiones-ext.use-case';
+import { RemisionesExtController } from './routes/remisiones-ext.controller';
+import { RemisionesExtDocumentosUseCase } from './application/remisiones-ext-documentos.use-case';
+import { RemisionesExtDocumentosController } from './routes/remisiones-ext-documentos.controller';
+import { ProfesionalRemisionesExtController, ProfesionalRemisionesGuard } from './routes/profesional-remisiones-ext.controller';
 
 @Module({
   imports: [
@@ -129,7 +134,7 @@ import { NotificacionesController } from './routes/notificaciones.controller';
     TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, EstadoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ExpedientesController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController, NotificacionesController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, ProfesionalRemisionesExtController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ParentescosController, ExpedientesController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController, NotificacionesController, RemisionesExtDocumentosController, RemisionesExtController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -141,6 +146,7 @@ import { NotificacionesController } from './routes/notificaciones.controller';
     CargosUseCase,
     ProfesionalesUseCase,
     ProfesionalActualUseCase,
+    ProfesionalRemisionesGuard,
     TiposDocumentoUseCase,
     MotivosSolicitudUseCase,
     EstadosSolicitudUseCase,
@@ -163,6 +169,8 @@ import { NotificacionesController } from './routes/notificaciones.controller';
     AuditoriaUseCase,
     PermisosUsuarioUseCase,
     NotificacionesUseCase,
+    RemisionesExtUseCase,
+    RemisionesExtDocumentosUseCase,
     PermisosGuard,
     { provide: APP_FILTER, useClass: AplicacionExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: HttpLogInterceptor },

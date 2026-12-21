@@ -58,6 +58,15 @@ export class GuardarExpedienteDto {
   @Transform(normalizarTexto) @ValidateIf(opcional) @IsString() @MaxLength(250)
   direccion?: string | null;
 
+  @Transform(normalizarTexto) @ValidateIf(opcional) @IsString() @MaxLength(500)
+  acudiente_nombre_completo?: string | null;
+
+  @Transform(normalizarTexto) @ValidateIf(opcional) @IsString() @MaxLength(500)
+  acudiente_telefono?: string | null;
+
+  @ValidateIf(opcional) @IsInt() @Min(1) @Max(2147483647)
+  acudiente_parentesco_id?: number | null;
+
   @Transform(normalizarTexto) @ValidateIf(opcional) @IsString() @MaxLength(255)
   info_conquien_vive?: string | null;
 
@@ -76,8 +85,8 @@ export class GuardarExpedienteDto {
   @ValidateIf(opcional) @IsBoolean()
   info_sisben?: boolean | null;
 
-  @Transform(normalizarTexto) @ValidateIf(opcional) @IsString() @MaxLength(100)
-  info_eps?: string | null;
+  @ValidateIf(opcional) @IsInt() @Min(1) @Max(2147483647)
+  info_eps?: number | null;
 
   @Transform(normalizarTexto) @ValidateIf(opcional) @IsString() @MaxLength(255)
   info_diagnostico?: string | null;
