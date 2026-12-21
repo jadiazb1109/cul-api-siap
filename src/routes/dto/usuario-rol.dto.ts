@@ -38,6 +38,11 @@ export class UsuarioDto {
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsBoolean()
   activo?: boolean;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(1)
+  cargo_id?: number | null;
 }
 
 export class UsuarioActualizarDto {
@@ -64,6 +69,11 @@ export class UsuarioActualizarDto {
   @ValidateIf((_object, value: unknown) => value !== undefined)
   @IsBoolean()
   activo?: boolean;
+
+  @ValidateIf((_object, value: unknown) => value !== undefined && value !== null)
+  @IsInt()
+  @Min(1)
+  cargo_id?: number | null;
 }
 
 export class UsuarioRespuestaDto {
@@ -73,6 +83,9 @@ export class UsuarioRespuestaDto {
   correo: string;
   tema_dx: string | null;
   activo: boolean;
+  cargo_id: number | null;
+  cargo: string | null;
+  cargo_activo: boolean | null;
 }
 
 export class UsuarioCreadoDto extends UsuarioRespuestaDto {

@@ -1,6 +1,6 @@
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
-@Entity('solicitudes_gestiones')
+@Entity('gestiones')
 export class SolicitudGestionEntity {
   @PrimaryGeneratedColumn()
   id: number;
@@ -28,9 +28,6 @@ export class SolicitudGestionEntity {
 
   @Column({ type: 'boolean', default: false })
   agendo_cita: boolean;
-
-  @Column({ type: 'integer' })
-  solicitud_id: number;
 
   @Column({ type: 'integer', nullable: true })
   cita_id: number | null;

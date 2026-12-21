@@ -25,37 +25,47 @@ interface Rango {
   maximo: number;
 }
 
-export async function listarPruebasRealizadas(manager: EntityManager, solicitudId: number) {
+export type OrigenTest = 'solicitud' | 'expediente';
+
+function origenTest(origen: OrigenTest) {
+  return origen === 'expediente'
+    ? { entidad: 'expedientes', tabla: 'expedientes_psi_respuestas_pruebas', campo: 'expediente_id', invitacion: 'expediente_respuesta_id', nombre: 'el expediente' }
+    : { entidad: 'solicitudes_asesorias', tabla: 'solicitudes_psi_respuestas_pruebas', campo: 'solicitud_id', invitacion: 'solicitud_respuesta_id', nombre: 'la solicitud' };
+}
+
+export async function listarPruebasRealizadas(manager: EntityManager, solicitudId: number, origen: OrigenTest = 'solicitud') {
+  const config = origenTest(origen);
   const [solicitud]: { existe: boolean }[] = await manager.query(
-    'SELECT EXISTS (SELECT 1 FROM solicitudes_asesorias WHERE id = $1) AS existe', [solicitudId],
+    `SELECT EXISTS (SELECT 1 FROM ${config.entidad} WHERE id = $1) AS existe`, [solicitudId],
   );
-  if (!solicitud.existe) throw new RecursoNoEncontradoError('Solicitud de asesoría no encontrada');
+  if (!solicitud.existe) throw new RecursoNoEncontradoError(`No existe ${config.nombre}.`);
   return manager.query(`
     SELECT registro.id, registro.activo, prueba.nombre, periodo.descripcion AS periodo, usuario.usuario AS usuario,
       invitacion.correo_destinatario,
       (registro.activo IS TRUE AND prueba.activo IS TRUE) AS eliminable,
       EXISTS (SELECT 1 FROM psi_respuestas_pruebas_preguntas detalle WHERE detalle.respuesta_prueba_id = registro.id) AS realizada,
       to_char(registro.fecha, 'YYYY-MM-DD HH24:MI') AS fecha
-    FROM solicitudes_psi_respuestas_pruebas enlace
+    FROM ${config.tabla} enlace
     JOIN psi_respuestas_pruebas registro ON registro.id = enlace.respuesta_id
     JOIN psi_pruebas prueba ON prueba.id = registro.prueba_id
     JOIN m_periodos periodo ON periodo.id = registro.periodo_id
     LEFT JOIN usuarios usuario ON usuario.id = registro.usuario_id
-    LEFT JOIN psi_invitaciones_pruebas invitacion ON invitacion.solicitud_respuesta_id = enlace.id
-    WHERE enlace.solicitud_id = $1
+    LEFT JOIN psi_invitaciones_pruebas invitacion ON invitacion.${config.invitacion} = enlace.id
+    WHERE enlace.${config.campo} = $1
     ORDER BY registro.fecha DESC, registro.id DESC
   `, [solicitudId]);
 }
 
-export async function consultarRespuestasPrueba(manager: EntityManager, solicitudId: number, respuestaId: number) {
+export async function consultarRespuestasPrueba(manager: EntityManager, solicitudId: number, respuestaId: number, origen: OrigenTest = 'solicitud') {
+  const config = origenTest(origen);
   const [prueba]: { nombre: string | null; prueba_id: number }[] = await manager.query(`
     SELECT prueba.nombre, prueba.id AS prueba_id
-    FROM solicitudes_psi_respuestas_pruebas enlace
+    FROM ${config.tabla} enlace
     JOIN psi_respuestas_pruebas registro ON registro.id = enlace.respuesta_id
     JOIN psi_pruebas prueba ON prueba.id = registro.prueba_id
-    WHERE enlace.solicitud_id = $1 AND registro.id = $2
+    WHERE enlace.${config.campo} = $1 AND registro.id = $2
   `, [solicitudId, respuestaId]);
-  if (!prueba) throw new RecursoNoEncontradoError('La prueba realizada no está disponible para esta solicitud.');
+  if (!prueba) throw new RecursoNoEncontradoError(`La prueba no está disponible para ${config.nombre}.`);
   const respuestas: { pregunta: string; respuesta: string; valor: string | null; prueba_id: number }[] = await manager.query(`
     SELECT pregunta.pregunta, opcion.respuesta, detalle.valor, pregunta.prueba_id
     FROM psi_respuestas_pruebas_preguntas detalle
@@ -71,29 +81,31 @@ export async function consultarRespuestasPrueba(manager: EntityManager, solicitu
   return { nombre: prueba.nombre, respuestas: respuestas.map(({ pregunta, respuesta, valor }) => ({ pregunta, respuesta, valor })) };
 }
 
-export async function desactivarPruebaSolicitud(manager: EntityManager, solicitudId: number, respuestaId: number): Promise<void> {
+export async function desactivarPruebaSolicitud(manager: EntityManager, solicitudId: number, respuestaId: number, origen: OrigenTest = 'solicitud'): Promise<void> {
+  const config = origenTest(origen);
   const [enlace]: { id: number }[] = await manager.query(`
-    SELECT enlace.id FROM solicitudes_psi_respuestas_pruebas enlace
+    SELECT enlace.id FROM ${config.tabla} enlace
     JOIN psi_respuestas_pruebas registro ON registro.id = enlace.respuesta_id
     JOIN psi_pruebas prueba ON prueba.id = registro.prueba_id
-    WHERE enlace.solicitud_id = $1 AND registro.id = $2
+    WHERE enlace.${config.campo} = $1 AND registro.id = $2
       AND registro.activo = TRUE AND prueba.activo = TRUE
     FOR UPDATE OF enlace, registro
   `, [solicitudId, respuestaId]);
-  if (!enlace) throw new RecursoNoEncontradoError('La prueba no está disponible para esta solicitud.');
+  if (!enlace) throw new RecursoNoEncontradoError(`La prueba no está disponible para ${config.nombre}.`);
   await manager.query('UPDATE psi_respuestas_pruebas SET activo = FALSE WHERE id = $1', [respuestaId]);
 }
 
-export async function consultarResultadoPrueba(manager: EntityManager, solicitudId: number, respuestaId: number) {
+export async function consultarResultadoPrueba(manager: EntityManager, solicitudId: number, respuestaId: number, origen: OrigenTest = 'solicitud') {
+  const config = origenTest(origen);
   const [prueba]: PruebaRealizada[] = await manager.query(`
     SELECT registro.id, prueba.id AS prueba_id, prueba.nombre, prueba.interpretacion,
       to_char(registro.fecha, 'YYYY-MM-DD HH24:MI') AS fecha
-    FROM solicitudes_psi_respuestas_pruebas enlace
+    FROM ${config.tabla} enlace
     JOIN psi_respuestas_pruebas registro ON registro.id = enlace.respuesta_id
     JOIN psi_pruebas prueba ON prueba.id = registro.prueba_id
-    WHERE enlace.solicitud_id = $1 AND registro.id = $2
+    WHERE enlace.${config.campo} = $1 AND registro.id = $2
   `, [solicitudId, respuestaId]);
-  if (!prueba) throw new RecursoNoEncontradoError('La prueba realizada no está disponible para esta solicitud.');
+  if (!prueba) throw new RecursoNoEncontradoError(`La prueba no está disponible para ${config.nombre}.`);
 
   const configuracion: Escala[] = await manager.query(`
     SELECT escala.id, escala.nombre, escala.maximo, pregunta.pregunta_id,

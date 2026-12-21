@@ -2,9 +2,11 @@ import { BadGatewayException, BadRequestException, ForbiddenException, Injectabl
 import { InjectRepository } from '@nestjs/typeorm';
 import * as bcrypt from 'bcryptjs';
 import { randomInt } from 'crypto';
-import { QueryFailedError, Repository } from 'typeorm';
+import { EntityManager, In, QueryFailedError, Repository } from 'typeorm';
 import { RegistroDuplicadoError, RecursoNoEncontradoError } from '../common/errors/aplicacion.errors';
 import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
+import { CargoEntity } from '../infrastructure/db/entities/cargo.entity';
+import { ProfesionalEntity } from '../infrastructure/db/entities/profesional.entity';
 import { CorreoService } from '../infrastructure/mail/correo.service';
 
 export interface DatosUsuario {
@@ -12,6 +14,7 @@ export interface DatosUsuario {
   nombre: string;
   correo: string;
   activo?: boolean;
+  cargo_id?: number | null;
 }
 
 export interface DatosActualizarUsuario {
@@ -19,7 +22,14 @@ export interface DatosActualizarUsuario {
   nombre?: string;
   correo?: string;
   activo?: boolean;
+  cargo_id?: number | null;
 }
+
+export type UsuarioConCargo = UsuarioEntity & {
+  cargo_id: number | null;
+  cargo: string | null;
+  cargo_activo: boolean | null;
+};
 
 export function generarClaveTemporal(): string {
   const caracteres = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
@@ -39,41 +49,50 @@ export class UsuariosUseCase {
     private readonly correo: CorreoService,
   ) {}
 
-  listar(): Promise<UsuarioEntity[]> {
-    return this.usuarios.find({ order: { id: 'ASC' } });
+  async listar(): Promise<UsuarioConCargo[]> {
+    return this.conCargos(await this.usuarios.find({ order: { id: 'ASC' } }));
   }
 
-  listarActivos(): Promise<UsuarioEntity[]> {
-    return this.usuarios.find({ where: { activo: true }, order: { id: 'ASC' } });
+  async listarActivos(): Promise<UsuarioConCargo[]> {
+    return this.conCargos(await this.usuarios.find({ where: { activo: true }, order: { id: 'ASC' } }));
   }
 
-  async buscar(id: number): Promise<UsuarioEntity> {
+  async buscar(id: number): Promise<UsuarioConCargo> {
     const usuario = await this.usuarios.findOneBy({ id });
     if (!usuario) throw new RecursoNoEncontradoError('Usuario no encontrado');
-    return usuario;
+    return (await this.conCargos([usuario]))[0];
   }
 
-  async crear(datos: DatosUsuario): Promise<{ usuario: UsuarioEntity; correo_enviado: boolean }> {
+  listarCargosActivos(): Promise<CargoEntity[]> {
+    return this.usuarios.manager.find(CargoEntity, {
+      where: { activo: true }, order: { descripcion: 'ASC', id: 'ASC' },
+    });
+  }
+
+  async crear(datos: DatosUsuario): Promise<{ usuario: UsuarioConCargo; correo_enviado: boolean }> {
     const clave = generarClaveTemporal();
     let correoAceptado = false;
+    const { cargo_id, ...datosUsuario } = datos;
     try {
       return await this.usuarios.manager.transaction(async manager => {
         const plantilla = await this.correo.cargarNotificacionUsuario('usuario_creado', manager);
         if (!plantilla) throw new BadRequestException('La notificación de creación de usuario está inactiva. No se creó el usuario.');
         const claveHash = await bcrypt.hash(clave, 12);
         const usuario = await manager.save(UsuarioEntity, manager.create(UsuarioEntity, {
-          ...datos,
+          ...datosUsuario,
           clave: claveHash,
           activo: datos.activo ?? true,
         }));
+        await this.asignarCargo(manager, usuario.id, cargo_id);
+        const [usuarioConCargo] = await this.conCargos([usuario], manager);
         try {
           await this.correo.enviarBienvenida(usuario.correo, usuario.nombre, usuario.usuario, clave, plantilla);
         } catch (error) {
           this.registrarFalloCorreo('bienvenida', error);
-          return { usuario, correo_enviado: false };
+          return { usuario: usuarioConCargo, correo_enviado: false };
         }
         correoAceptado = true;
-        return { usuario, correo_enviado: true };
+        return { usuario: usuarioConCargo, correo_enviado: true };
       });
     } catch (error) {
       if (correoAceptado) {
@@ -125,18 +144,57 @@ export class UsuariosUseCase {
     }
   }
 
-  async actualizar(id: number, datos: DatosActualizarUsuario): Promise<UsuarioEntity> {
-    const usuario = await this.usuarios.findOneBy({ id });
-    if (!usuario) throw new RecursoNoEncontradoError('Usuario no encontrado');
-
+  async actualizar(id: number, datos: DatosActualizarUsuario): Promise<UsuarioConCargo> {
+    const { cargo_id, ...datosUsuario } = datos;
     try {
-      await this.usuarios.update(id, datos);
-      const actualizado = await this.usuarios.findOneBy({ id });
-      if (!actualizado) throw new RecursoNoEncontradoError('Usuario no encontrado');
-      return actualizado;
+      return await this.usuarios.manager.transaction(async manager => {
+        const usuario = await manager.findOne(UsuarioEntity, {
+          where: { id }, lock: { mode: 'pessimistic_write' },
+        });
+        if (!usuario) throw new RecursoNoEncontradoError('Usuario no encontrado');
+        if (Object.keys(datosUsuario).length) await manager.update(UsuarioEntity, id, datosUsuario);
+        await this.asignarCargo(manager, id, cargo_id);
+        const actualizado = await manager.findOneByOrFail(UsuarioEntity, { id });
+        return (await this.conCargos([actualizado], manager))[0];
+      });
     } catch (error) {
       this.lanzarSiDuplicado(error);
       throw error;
+    }
+  }
+
+  private async conCargos(usuarios: UsuarioEntity[], manager = this.usuarios.manager): Promise<UsuarioConCargo[]> {
+    if (!usuarios.length) return [];
+    const profesionales = await manager.find(ProfesionalEntity, {
+      where: { usuario_id: In(usuarios.map(usuario => usuario.id)), activo: true },
+      relations: { cargo: true },
+    });
+    const porUsuario = new Map(profesionales.map(profesional => [profesional.usuario_id, profesional]));
+    return usuarios.map(usuario => {
+      const profesional = porUsuario.get(usuario.id);
+      return Object.assign(usuario, {
+        cargo_id: profesional?.cargo_id ?? null,
+        cargo: profesional?.cargo.descripcion ?? null,
+        cargo_activo: profesional?.cargo.activo ?? null,
+      });
+    });
+  }
+
+  private async asignarCargo(manager: EntityManager, usuarioId: number, cargoId: number | null | undefined): Promise<void> {
+    if (cargoId === undefined) return;
+    if (cargoId === null) {
+      await manager.update(ProfesionalEntity, { usuario_id: usuarioId, activo: true }, { activo: false });
+      return;
+    }
+    const cargo = await manager.findOne(CargoEntity, {
+      where: { id: cargoId, activo: true }, lock: { mode: 'pessimistic_read' },
+    });
+    if (!cargo) throw new BadRequestException('El cargo seleccionado no existe o está inactivo.');
+    const profesional = await manager.findOneBy(ProfesionalEntity, { usuario_id: usuarioId });
+    if (profesional) {
+      await manager.update(ProfesionalEntity, profesional.id, { cargo_id: cargo.id, activo: true });
+    } else {
+      await manager.insert(ProfesionalEntity, { usuario_id: usuarioId, cargo_id: cargo.id, activo: true });
     }
   }
 

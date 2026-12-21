@@ -22,6 +22,7 @@ import {
   ApiActualizarUsuario,
   ApiBuscarUsuario,
   ApiCrearUsuario,
+  ApiListarCargosUsuario,
   ApiListarUsuarios,
   ApiListarUsuariosActivos,
   ApiRestablecerClave,
@@ -52,6 +53,14 @@ export class UsuariosController {
   async listarActivos(): Promise<UsuarioRespuestaDto[]> {
     const usuarios = await this.usuariosUseCase.listarActivos();
     return usuarios.map((usuario) => this.respuesta(usuario));
+  }
+
+  @Get('usuarios-cargos')
+  @RequierePermiso({ pagina_id: 1, codigo: 'usuarios:ver' })
+  @ApiListarCargosUsuario()
+  async listarCargos() {
+    const cargos = await this.usuariosUseCase.listarCargosActivos();
+    return cargos.map(({ id, descripcion }) => ({ id, descripcion }));
   }
 
   @Get('usuarios/:id')
@@ -115,8 +124,11 @@ export class UsuariosController {
     correo: string;
     tema_dx: string | null;
     activo: boolean;
+    cargo_id: number | null;
+    cargo: string | null;
+    cargo_activo: boolean | null;
   }): UsuarioRespuestaDto {
-    const { id, usuario: username, nombre, correo, tema_dx, activo } = usuario;
-    return { id, usuario: username, nombre, correo, tema_dx, activo };
+    const { id, usuario: username, nombre, correo, tema_dx, activo, cargo_id, cargo, cargo_activo } = usuario;
+    return { id, usuario: username, nombre, correo, tema_dx, activo, cargo_id, cargo, cargo_activo };
   }
 }

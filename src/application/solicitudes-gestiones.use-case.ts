@@ -30,12 +30,14 @@ export class SolicitudesGestionesUseCase {
       throw new NotFoundException('La solicitud no existe.');
     }
     return this.dataSource.getRepository(SolicitudGestionEntity).createQueryBuilder('gestion')
+      .innerJoin('solicitudes_gestiones', 'vinculo', 'vinculo.gestion_id = gestion.id')
       .innerJoin(TipoGestionEntity, 'tipo', 'tipo.id = gestion.tipo_id')
       .innerJoin(TipoContactoEntity, 'contacto', 'contacto.id = gestion.tipo_contacto_id')
       .innerJoin(ResultadoGestionEntity, 'resultado', 'resultado.id = gestion.resultado_id')
       .innerJoin(UsuarioEntity, 'usuario', 'usuario.id = gestion.usuario_id')
       .leftJoin(PeriodoEntity, 'periodo', 'periodo.id = gestion.periodo_id')
-      .leftJoin('solicitudes_citas', 'cita', 'cita.id = gestion.cita_id')
+      .leftJoin('citas', 'cita', `cita.id = gestion.cita_id AND EXISTS
+        (SELECT 1 FROM solicitudes_gestiones origen WHERE origen.gestion_id = cita.gestion_id AND origen.solicitud_id = vinculo.solicitud_id)`)
       .leftJoin('m_prioridades', 'cita_prioridad', 'cita_prioridad.id = cita.prioridad_id')
       .leftJoin('m_estados_cita', 'cita_estado', 'cita_estado.id = cita.estado_id')
       .leftJoin('profesionales', 'cita_profesional', 'cita_profesional.id = cita.profesional_id')
@@ -73,7 +75,7 @@ export class SolicitudesGestionesUseCase {
       .addSelect('gestion.gestion', 'gestion')
       .addSelect('gestion.activo', 'activo')
       .addSelect('usuario.usuario', 'usuario')
-      .where('gestion.solicitud_id = :solicitudId', { solicitudId })
+      .where('vinculo.solicitud_id = :solicitudId', { solicitudId })
       .orderBy('gestion.fecha', 'DESC')
       .addOrderBy('gestion.id', 'DESC')
       .getRawMany();
@@ -102,12 +104,13 @@ export class SolicitudesGestionesUseCase {
       if (!contacto) throw new BadRequestException('El tipo de contacto no existe o está inactivo.');
       if (!resultado) throw new BadRequestException('El resultado de gestión no existe o está inactivo.');
       const registros: { id: number }[] = await manager.query(`
-        INSERT INTO solicitudes_gestiones
-          (tipo_id, tipo_contacto_id, resultado_id, medio, agendo_cita, solicitud_id, gestion, activo, usuario_id, periodo_id)
-        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+        INSERT INTO gestiones
+          (tipo_id, tipo_contacto_id, resultado_id, medio, agendo_cita, gestion, activo, usuario_id, periodo_id)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
         RETURNING id
       `, [datos.tipo_id, datos.tipo_contacto_id, datos.resultado_id, datos.medio || null,
-        datos.agendo_cita ?? false, solicitudId, datos.gestion, datos.activo ?? true, usuarioId, periodo.id]);
+        datos.agendo_cita ?? false, datos.gestion, datos.activo ?? true, usuarioId, periodo.id]);
+      await manager.query('INSERT INTO solicitudes_gestiones (solicitud_id, gestion_id) VALUES ($1, $2)', [solicitudId, registros[0].id]);
       if (datos.cita) await this.citas.crear(manager, solicitudId, registros[0].id, periodo.id, datos.cita, usuarioId);
       return { id: registros[0].id, periodo: { id: periodo.id, descripcion: periodo.descripcion } };
     });
@@ -115,12 +118,15 @@ export class SolicitudesGestionesUseCase {
 
   async eliminar(solicitudId: number, gestionId: number): Promise<void> {
     await this.dataSource.transaction(async manager => {
-      const gestion = await manager.findOne(SolicitudGestionEntity, {
-        where: { id: gestionId, solicitud_id: solicitudId }, lock: { mode: 'pessimistic_write' },
-      });
+      const gestiones: { id: number; activo: boolean }[] = await manager.query(`
+        SELECT gestion.id, gestion.activo FROM gestiones gestion
+        JOIN solicitudes_gestiones vinculo ON vinculo.gestion_id = gestion.id
+        WHERE gestion.id = $1 AND vinculo.solicitud_id = $2 FOR UPDATE OF gestion
+      `, [gestionId, solicitudId]);
+      const gestion = gestiones[0];
       if (!gestion) throw new NotFoundException('La gestión no existe en esta solicitud.');
       if (!gestion.activo) throw new BadRequestException('La gestión ya está desactivada.');
-      if (gestion.cita_id) await manager.query('UPDATE solicitudes_citas SET activo = FALSE WHERE id = $1 AND gestion_id = $2 AND activo = TRUE', [gestion.cita_id, gestionId]);
+      await manager.query('UPDATE citas SET activo = FALSE WHERE gestion_id = $1 AND activo = TRUE', [gestionId]);
       await manager.update(SolicitudGestionEntity, { id: gestionId }, { activo: false });
     });
   }

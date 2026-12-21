@@ -124,6 +124,8 @@ import { RemisionesExtController } from './routes/remisiones-ext.controller';
 import { RemisionesExtDocumentosUseCase } from './application/remisiones-ext-documentos.use-case';
 import { RemisionesExtDocumentosController } from './routes/remisiones-ext-documentos.controller';
 import { ProfesionalRemisionesExtController, ProfesionalRemisionesGuard } from './routes/profesional-remisiones-ext.controller';
+import { ExpedientesTestUseCase } from './application/expedientes-test.use-case';
+import { ExpedientesTestController, ProfesionalExpedientesTestController } from './routes/expedientes-test.controller';
 
 @Module({
   imports: [
@@ -134,7 +136,7 @@ import { ProfesionalRemisionesExtController, ProfesionalRemisionesGuard } from '
     TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, EstadoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, ProfesionalRemisionesExtController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ParentescosController, ExpedientesController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController, NotificacionesController, RemisionesExtDocumentosController, RemisionesExtController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, ProfesionalRemisionesExtController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ParentescosController, ExpedientesController, ExpedientesTestController, ProfesionalExpedientesTestController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController, NotificacionesController, RemisionesExtDocumentosController, RemisionesExtController],
   providers: [
     TiposSolicitudUseCase,
     PeriodosUseCase,
@@ -152,6 +154,7 @@ import { ProfesionalRemisionesExtController, ProfesionalRemisionesGuard } from '
     EstadosSolicitudUseCase,
     CatalogosGestionUseCase,
     ExpedientesUseCase,
+    ExpedientesTestUseCase,
     DocumentosArchivoService,
     ExpedientesDocumentosUseCase,
     ExpedientesCitasUseCase,
