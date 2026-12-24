@@ -1,5 +1,6 @@
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsDateString, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { normalizarMayusculas } from '../../common/normalizar-mayusculas';
 
 const fechaLocal = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/;
 
@@ -43,7 +44,7 @@ export class GestionarCitaDto extends DatosCitaDto {
   resultado_id: number;
 
   @ValidateIf((_object, value: unknown) => value !== undefined && value !== null)
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(normalizarMayusculas)
   @IsString() @MaxLength(100)
   medio?: string | null;
 

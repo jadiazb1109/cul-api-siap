@@ -59,6 +59,7 @@ import { RolPermisoEntity } from './infrastructure/db/entities/rol-permiso.entit
 import { RolesPermisosUseCase } from './application/roles-permisos.use-case';
 import { PermisosController } from './routes/permisos.controller';
 import { CorreoService } from './infrastructure/mail/correo.service';
+import { NotificacionCitaService } from './application/notificacion-cita.service';
 import { AuditoriaUseCase } from './application/auditoria.use-case';
 import { AuditoriaController } from './routes/auditoria.controller';
 import { PermisosUsuarioUseCase } from './application/permisos-usuario.use-case';
@@ -119,13 +120,17 @@ import { ExpedientesGestionesUseCase } from './application/expedientes-gestiones
 import { ExpedientesGestionesController } from './routes/expedientes-gestiones.controller';
 import { NotificacionesUseCase } from './application/notificaciones.use-case';
 import { NotificacionesController } from './routes/notificaciones.controller';
-import { RemisionesExtUseCase } from './application/remisiones-ext.use-case';
-import { RemisionesExtController } from './routes/remisiones-ext.controller';
-import { RemisionesExtDocumentosUseCase } from './application/remisiones-ext-documentos.use-case';
-import { RemisionesExtDocumentosController } from './routes/remisiones-ext-documentos.controller';
-import { ProfesionalRemisionesExtController, ProfesionalRemisionesGuard } from './routes/profesional-remisiones-ext.controller';
+import { RemisionesExternasUseCase } from './application/remisiones-externas.use-case';
+import { RemisionesExternasController } from './routes/remisiones-externas.controller';
+import { RemisionesExternasDocumentosUseCase } from './application/remisiones-externas-documentos.use-case';
+import { RemisionesExternasDocumentosController } from './routes/remisiones-externas-documentos.controller';
+import { ProfesionalRemisionesExternasController, ProfesionalRemisionesGuard } from './routes/profesional-remisiones-externas.controller';
 import { ExpedientesTestUseCase } from './application/expedientes-test.use-case';
 import { ExpedientesTestController, ProfesionalExpedientesTestController } from './routes/expedientes-test.controller';
+import { SesionesCspUseCase } from './application/sesiones-csp.use-case';
+import { AccesoCspGuard, AccesoSesionesCspGuard, EstadosSesionesCspController, SesionesCspController } from './routes/sesiones-csp.controller';
+import { CspDocumentosUseCase } from './application/csp-documentos.use-case';
+import { CspDocumentosController } from './routes/csp-documentos.controller';
 
 @Module({
   imports: [
@@ -136,8 +141,12 @@ import { ExpedientesTestController, ProfesionalExpedientesTestController } from 
     TypeOrmModule.forFeature([TipoSolicitudEntity, TipoRemisionEntity, PeriodoEntity, PoblacionEntity, ProgramaEntity, DepartamentoEntity, PrioridadEntity, CargoEntity, ProfesionalEntity, TipoDocumentoEntity, MotivoSolicitudEntity, EstadoSolicitudEntity, SolicitudAsesoriaEntity, SolicitudDocumentoEntity, TipoIdentificacionEntity, RolEntity, UsuarioEntity, UsuarioRolEntity, PaginaEntity, PermisoEntity, RolPermisoEntity, LogEntity]),
     AuthModule,
   ],
-  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, ProfesionalRemisionesExtController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ParentescosController, ExpedientesController, ExpedientesTestController, ProfesionalExpedientesTestController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController, NotificacionesController, RemisionesExtDocumentosController, RemisionesExtController],
+  controllers: [HealthController, GeneralController, TiposSolicitudController, TiposRemisionController, PeriodosController, PoblacionesController, ProgramasController, DepartamentosController, PrioridadesController, CargosController, ProfesionalesController, ProfesionalActualController, ProfesionalRemisionesExternasController, AgendaController, TiposDocumentoController, MotivosSolicitudController, EstadosSolicitudController, TiposGestionController, TiposContactoController, ResultadosGestionController, EstadosCitaController, EstadosExpedienteController, EstadosCivilController, GenerosController, ParentescosController, ExpedientesController, ExpedientesTestController, ProfesionalExpedientesTestController, ExpedientesDocumentosController, ExpedientesGestionesController, SolicitudesDocumentosController, SolicitudesGestionesController, SolicitudesAsesoriaController, TiposIdentificacionController, RolesController, UsuariosController, PermisosController, AuditoriaController, PermisosUsuarioController, NotificacionesController, RemisionesExternasDocumentosController, RemisionesExternasController, EstadosSesionesCspController, SesionesCspController, CspDocumentosController],
   providers: [
+    SesionesCspUseCase,
+    CspDocumentosUseCase,
+    AccesoCspGuard,
+    AccesoSesionesCspGuard,
     TiposSolicitudUseCase,
     PeriodosUseCase,
     TiposRemisionUseCase,
@@ -168,12 +177,13 @@ import { ExpedientesTestController, ProfesionalExpedientesTestController } from 
     UsuariosRolesUseCase,
     UsuariosUseCase,
     CorreoService,
+    NotificacionCitaService,
     RolesPermisosUseCase,
     AuditoriaUseCase,
     PermisosUsuarioUseCase,
     NotificacionesUseCase,
-    RemisionesExtUseCase,
-    RemisionesExtDocumentosUseCase,
+    RemisionesExternasUseCase,
+    RemisionesExternasDocumentosUseCase,
     PermisosGuard,
     { provide: APP_FILTER, useClass: AplicacionExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: HttpLogInterceptor },

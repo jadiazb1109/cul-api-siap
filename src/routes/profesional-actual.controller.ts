@@ -26,8 +26,6 @@ export class ProfesionalActualController {
   }
 
   @Get('expedientes')
-  @UseGuards(PermisosGuard)
-  @RequierePermiso({ pagina_id: 12, codigo: 'expedientes:ver', requiere_configuracion: true })
   @ApiOperation({ summary: 'Listar expedientes asignados al profesional autenticado' })
   expedientes(@Req() request: Request & { usuario: JwtPayload }) {
     return this.profesional.listarExpedientes(request.usuario.sub);
@@ -128,7 +126,7 @@ export class ProfesionalActualController {
   }
 
   @Post('citas/expedientes/:id/gestion')
-  @HttpCode(204)
+  @HttpCode(200)
   @UseGuards(PermisosGuard)
   @RequierePermiso({ pagina_id: 12, codigo: 'expedientes_citas:gestion', requiere_configuracion: true, solo_codigo: true })
   @ApiOperation({ summary: 'Gestionar una cita propia de expediente' })
@@ -153,7 +151,7 @@ export class ProfesionalActualController {
   }
 
   @Post('citas/:id/gestion')
-  @HttpCode(204)
+  @HttpCode(200)
   @UseGuards(PermisosGuard)
   @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_citas:gestion', requiere_configuracion: true, solo_codigo: true })
   @ApiOperation({ summary: 'Actualizar una cita propia y adicionar su seguimiento' })

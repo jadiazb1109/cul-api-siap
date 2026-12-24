@@ -1,8 +1,8 @@
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsDateString, IsEmail, IsInt, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf } from 'class-validator';
+import { normalizarMayusculas as mayusculas } from '../../common/normalizar-mayusculas';
 
 const texto = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
-const mayusculas = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 export class RemisionIdDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
@@ -25,7 +25,7 @@ export class BuscarExpedienteRemisionDto {
 }
 
 export class NotificarRemisionExternaDto {
-  @Transform(texto) @IsEmail() @MaxLength(255)
+  @Transform(mayusculas) @IsEmail() @MaxLength(255)
   correo: string;
 }
 
@@ -53,31 +53,31 @@ export class RemisionExternaDto {
   @IsInt() @Min(1) @Max(2147483647)
   eps_id: number;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(255)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(255)
   eps_contacto: string;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(255)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(255)
   eps_telefono: string;
 
-  @Transform(texto) @IsEmail() @MaxLength(255)
+  @Transform(mayusculas) @IsEmail() @MaxLength(255)
   eps_correo: string;
 
   @IsInt() @Min(1) @Max(2147483647)
   tipo_identificacion_id: number;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(40)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(40)
   numero_identificacion: string;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(180)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(180)
   lugar_expedicion_identificacion: string;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(500)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(500)
   nombre_completo: string;
 
-  @Transform(texto) @IsEmail() @MaxLength(160)
+  @Transform(mayusculas) @IsEmail() @MaxLength(160)
   correo: string;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(30)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(30)
   telefono: string;
 
   @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}$/)
@@ -86,10 +86,10 @@ export class RemisionExternaDto {
   @IsInt() @Min(1) @Max(2147483647)
   genero_id: number;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(500)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(500)
   acudiente_nombre_completo: string;
 
-  @Transform(texto) @IsString() @MinLength(1) @MaxLength(500)
+  @Transform(mayusculas) @IsString() @MinLength(1) @MaxLength(500)
   acudiente_telefono: string;
 
   @IsInt() @Min(1) @Max(2147483647)
@@ -98,7 +98,7 @@ export class RemisionExternaDto {
   @IsInt() @Min(1) @Max(2147483647)
   motivo_id: number;
 
-  @Transform(texto) @IsString() @MinLength(1)
+  @Transform(mayusculas) @IsString() @MinLength(1)
   motivo_descripcion: string;
 }
 

@@ -61,6 +61,31 @@ sesión válida, sin exigir permisos administrativos de usuarios.
 `GET /api/admin/usuarios/me/cargo` consulta el cargo del profesional activo
 asociado al usuario autenticado, o devuelve `null` si no tiene uno.
 
+El módulo CSP utiliza `admin/estados-sesiones-csp` y `admin/sesiones-csp`
+con los permisos `estados_sesiones_csp:*`, `sesiones_csp:*` y
+`sesiones_csp_sesiones:*`, respectivamente. Las rutas anidadas de la vista
+general exigen también `sesiones_csp:ver`. La variante
+`admin/profesional/sesiones-csp` limita los registros al profesional activo
+asignado; la búsqueda de expedientes para crear un CSP es global. Al crear un
+registro se vincula el expediente y se registra su estado inicial; cada cambio
+de estado agrega una entrada al historial. Las bajas son lógicas.
+Los cuerpos y términos de búsqueda de CSP no se almacenan en la auditoría.
+Al guardar datos de texto, incluidos correos, se convierten a mayúsculas.
+Observaciones y gestión conservan su formato, al igual que campos técnicos como
+contraseñas, enlaces, plantillas, archivos y valores de pruebas psicológicas.
+Los registros existentes se conservan sin cambios hasta que se editen.
+
+Los documentos de cada CSP se gestionan en `/:id/documentos` con los permisos
+`sesiones_csp_documentos:ver`, `:adicionar` y `:eliminar`. Se reutilizan los
+tipos y formatos de documentos existentes, con un límite de 20 MB. La carga y
+la eliminación requieren un CSP activo; la vista profesional solo accede a los
+documentos de sus CSP asignados. Los permisos se asignan inicialmente al rol
+administrador y los demás roles deben configurarse según corresponda.
+
+Las páginas del submenú Profesional están disponibles sin permisos de vista;
+sus listados requieren un profesional activo y se limitan a sus registros. Las
+acciones siguen sujetas a sus permisos correspondientes.
+
 En administración de usuarios, `GET /api/admin/usuarios-cargos` lista cargos
 activos con permiso `usuarios:ver`. Al crear o modificar un usuario se puede
 enviar `cargo_id` para crear o reactivar su profesional; `null` lo desactiva
@@ -127,6 +152,8 @@ recibe `{ "correos": ["persona@ejemplo.com"] }` y reemplaza la lista en una
 transacción; un arreglo vacío elimina todas las asignaciones. Los correos se
 validan y se guardan en mayúsculas sin duplicados y se envían como copias
 visibles (CC); todos los destinatarios pueden ver esas direcciones.
+Al enviar por SMTP, las direcciones de remitente, destinatarios y copias se
+convierten a minúsculas sin modificar las direcciones almacenadas.
 Las plantillas de solicitud admiten `{{id}}`, `{{tipo_solicitud}}`,
 `{{poblacion}}`, `{{programa}}`, `{{departamento}}`, `{{nombre_completo}}`,
 `{{tipo_identificacion}}`, `{{numero_identificacion}}`, `{{correo}}`,
@@ -282,6 +309,21 @@ que se cruzan en `cruces`; requiere permiso para adicionar gestiones. Al crear o
 una cita se rechazan los cruces con otras citas activas de la misma solicitud,
 pero se permiten cruces de horario para un profesional entre solicitudes.
 Las fechas de cita usan hora local sin zona, `YYYY-MM-DDTHH:mm:ss`.
+Al crear una cita o cambiar su horario se envía la notificación configurable
+`cita` a la persona y al profesional asignado, con las copias configuradas.
+La plantilla admite `{{evento}}`, `{{solicitante}}`, `{{fecha_inicio}}`,
+`{{fecha_fin}}`, `{{fecha_cita}}`, `{{hora_inicio}}`, `{{hora_fin}}` y
+`{{profesional}}` (nombre sin cargo). `fecha_cita` muestra una fecha cuando
+ambos horarios son del mismo día y un rango cuando son de días distintos.
+Se conservan las variables anteriores de fecha y hora combinadas para plantillas
+personalizadas; si su fila de horario fue modificada, debe actualizarse
+manualmente con las nuevas variables. El envío ocurre después de guardar y no
+revierte la operación si falla. La plantilla activa debe conservar el evento,
+las fechas de inicio y fin y el profesional.
+La respuesta incluye `correo_cita`: `enviado`,
+`desactivado`, `error` (también si falta alguno de los correos) o `null` cuando
+no corresponde enviar. Las rutas de actualización y gestión de citas responden
+HTTP 200 con este resultado en lugar de HTTP 204.
 `GET /api/admin/solicitudes-asesoria/citas/:id` y `GET .../citas/:id/estados`
 requieren permiso para ver gestiones. `PUT .../citas/:id` requiere
 `solicitudes_asesoria:modificar` y recibe los mismos datos de cita más
@@ -598,22 +640,28 @@ para que se corrija el catálogo o el valor antes de reintentar.
 La página EPS (`admin/eps`, ID 30) tiene los permisos `eps:ver`,
 `eps:adicionar`, `eps:consultar`, `eps:modificar` y `eps:exportar`. Una
 migración traslada los permisos anteriores `remisiones_ext_eps:*` y conserva
-sus asignaciones a roles. Los permisos `remisiones_ext:*` permanecen en la
+sus asignaciones a roles. Los permisos `remisiones_externas:*` permanecen en la
 página de remisiones externas (ID 28). El rol administrador inicial recibe
 los permisos de ambas páginas. La migración de su notificación registra la
 página de remisiones si falta y se detiene ante un conflicto de ID o ruta.
-`remisiones_ext:eliminar` permite desactivar una remisión mediante
-`DELETE /api/admin/remisiones-ext/:id`; el registro se conserva con `activo`
+La migración 1826000000000 renombra las tablas y columnas de remisiones a
+`remisiones_externas`, actualiza la ruta y los códigos de permisos conservando
+sus identificadores y asignaciones, y se detiene si encuentra conflictos.
+Las rutas y códigos anteriores `remisiones-ext` y `remisiones_ext` dejan de
+estar disponibles; actualice los enlaces e integraciones y despliegue la app
+y la API conjuntamente. Antes de migrar, respalde la base de datos.
+`remisiones_externas:eliminar` permite desactivar una remisión mediante
+`DELETE /api/admin/remisiones-externas/:id`; el registro se conserva con `activo`
 en falso. La creación y modificación no aceptan el campo `activo`.
 Las remisiones inactivas pueden consultarse, pero no modificarse, notificarse
 ni eliminarse nuevamente.
-Los documentos de cada remisión se vinculan por `remisiones_ext_documentos`
+Los documentos de cada remisión se vinculan por `remisiones_externas_documentos`
 y utilizan el almacenamiento y tipos de documento existentes. Las rutas
-`GET /api/admin/remisiones-ext/documentos/tipos`, `GET` y `POST
-/api/admin/remisiones-ext/:remisionId/documentos`, `GET
-/api/admin/remisiones-ext/:remisionId/documentos/:id/contenido` y `DELETE
-/api/admin/remisiones-ext/:remisionId/documentos/:id` requieren los permisos
-`remisiones_ext_documentos:adicionar`, `:ver` o `:eliminar` según la acción;
+`GET /api/admin/remisiones-externas/documentos/tipos`, `GET` y `POST
+/api/admin/remisiones-externas/:remisionId/documentos`, `GET
+/api/admin/remisiones-externas/:remisionId/documentos/:id/contenido` y `DELETE
+/api/admin/remisiones-externas/:remisionId/documentos/:id` requieren los permisos
+`remisiones_externas_documentos:adicionar`, `:ver` o `:eliminar` según la acción;
 adicionar y eliminar también requieren `:ver`. Los archivos admitidos y el
 límite de 20 MB son los mismos que en solicitudes y expedientes. La eliminación
 es lógica y conserva el archivo. No se pueden agregar ni eliminar documentos de
@@ -625,14 +673,14 @@ de contacto de la EPS separados de los datos del solicitante. `usuario_id`
 identifica al usuario autenticado que creó la remisión. En las remisiones
 anteriores el usuario permanece sin asignar y los datos de EPS se completan
 al modificarlas.
-Las rutas equivalentes bajo `/api/admin/profesional/remisiones-ext` requieren
+Las rutas equivalentes bajo `/api/admin/profesional/remisiones-externas` requieren
 un profesional activo y los mismos permisos de remisiones y documentos.
 El listado y las operaciones por remisión se limitan a las creadas por el
 usuario autenticado, incluidas las inactivas; las históricas sin usuario no
 aparecen. La búsqueda al adicionar incluye todos los expedientes. Las rutas
 administrativas generales mantienen su alcance sin filtro por creador.
 `GET /api/admin/expedientes/:id/remisiones` lista solo las remisiones activas
-del expediente. Requiere `expedientes:consultar` y `remisiones_ext:ver`; las
+del expediente. Requiere `expedientes:consultar` y `remisiones_externas:ver`; las
 notificaciones de una remisión se consultan mediante su ruta habitual.
 Al crear una remisión desde un expediente se puede conservar la EPS inactiva
 previamente asignada a ese expediente.
@@ -647,10 +695,10 @@ La búsqueda de expedientes para remisiones incluye el estado y la abreviatura
 del tipo de identificación, además de los datos personales.
 El listado y el detalle de remisiones también incluyen esos datos actuales del
 expediente con el prefijo `expediente_`, separados de los datos de la remisión.
-`GET /api/admin/remisiones-ext/:id/notificaciones` devuelve fecha, correo y
-usuario de las notificaciones registradas y requiere `remisiones_ext:ver`.
-`POST /api/admin/remisiones-ext/:id/notificaciones` requiere
-`remisiones_ext:notificar` y recibe `{ "correo": "destinatario@ejemplo.com" }`.
+`GET /api/admin/remisiones-externas/:id/notificaciones` devuelve fecha, correo y
+usuario de las notificaciones registradas y requiere `remisiones_externas:ver`.
+`POST /api/admin/remisiones-externas/:id/notificaciones` requiere
+`remisiones_externas:notificar` y recibe `{ "correo": "destinatario@ejemplo.com" }`.
 Envía la plantilla configurable `remision_externa` a ese correo y a las copias
 configuradas, y registra el usuario autenticado; no permite remisiones eliminadas
 ni una plantilla inactiva. La plantilla inicial incluye todos los campos de la

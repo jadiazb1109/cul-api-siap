@@ -8,10 +8,11 @@ import { UsuarioEntity } from '../infrastructure/db/entities/usuario.entity';
 import { CrearSolicitudGestionDto } from '../routes/dto/solicitud-gestion.dto';
 import { SolicitudesCitasUseCase } from './solicitudes-citas.use-case';
 import { CatalogosGestionUseCase } from './catalogos-gestion.use-case';
+import { NotificacionCitaService } from './notificacion-cita.service';
 
 @Injectable()
 export class SolicitudesGestionesUseCase {
-  constructor(private readonly dataSource: DataSource, private readonly citas: SolicitudesCitasUseCase, private readonly catalogos: CatalogosGestionUseCase) {}
+  constructor(private readonly dataSource: DataSource, private readonly citas: SolicitudesCitasUseCase, private readonly catalogos: CatalogosGestionUseCase, private readonly notificacion: NotificacionCitaService) {}
 
   async opciones() {
     return this.catalogos.opcionesGestion();
@@ -81,12 +82,12 @@ export class SolicitudesGestionesUseCase {
       .getRawMany();
   }
 
-  async crear(solicitudId: number, datos: CrearSolicitudGestionDto, usuarioId: number): Promise<{ id: number; periodo: { id: number; descripcion: string } }> {
+  async crear(solicitudId: number, datos: CrearSolicitudGestionDto, usuarioId: number) {
     if (!!datos.agendo_cita !== !!datos.cita) {
       throw new BadRequestException('Debe proporcionar los datos de la cita solo cuando se agenda una cita.');
     }
     if (datos.cita && datos.activo === false) throw new BadRequestException('No se puede registrar una cita en una gestión inactiva.');
-    return this.dataSource.transaction(async manager => {
+    const { notificacion, ...resultado } = await this.dataSource.transaction(async manager => {
       if (!await manager.existsBy(SolicitudAsesoriaEntity, { id: solicitudId })) {
         throw new NotFoundException('La solicitud no existe.');
       }
@@ -111,9 +112,11 @@ export class SolicitudesGestionesUseCase {
       `, [datos.tipo_id, datos.tipo_contacto_id, datos.resultado_id, datos.medio || null,
         datos.agendo_cita ?? false, datos.gestion, datos.activo ?? true, usuarioId, periodo.id]);
       await manager.query('INSERT INTO solicitudes_gestiones (solicitud_id, gestion_id) VALUES ($1, $2)', [solicitudId, registros[0].id]);
-      if (datos.cita) await this.citas.crear(manager, solicitudId, registros[0].id, periodo.id, datos.cita, usuarioId);
-      return { id: registros[0].id, periodo: { id: periodo.id, descripcion: periodo.descripcion } };
+      const citaId = datos.cita ? await this.citas.crear(manager, solicitudId, registros[0].id, periodo.id, datos.cita, usuarioId) : null;
+      return { id: registros[0].id, periodo: { id: periodo.id, descripcion: periodo.descripcion },
+        notificacion: citaId ? await this.notificacion.preparar(manager, citaId, 'creada') : null };
     });
+    return { ...resultado, correo_cita: notificacion ? await this.notificacion.enviar(notificacion) : null };
   }
 
   async eliminar(solicitudId: number, gestionId: number): Promise<void> {

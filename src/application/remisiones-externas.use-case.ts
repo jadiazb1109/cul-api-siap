@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from '@nestjs/common';
 import { DataSource, EntityManager } from 'typeorm';
-import { CrearRemisionExternaDto, EpsDto, RemisionExternaDto } from '../routes/dto/remisiones-ext.dto';
+import { CrearRemisionExternaDto, EpsDto, RemisionExternaDto } from '../routes/dto/remisiones-externas.dto';
 import { CorreoService } from '../infrastructure/mail/correo.service';
 import { variablesPlantillaNotificacion } from '../infrastructure/mail/notificaciones-plantillas';
 
@@ -21,7 +21,7 @@ const referencias = [
 ] as const;
 
 @Injectable()
-export class RemisionesExtUseCase {
+export class RemisionesExternasUseCase {
   constructor(private readonly dataSource: DataSource, private readonly correo: CorreoService) {}
 
   listarEps() {
@@ -86,7 +86,7 @@ export class RemisionesExtUseCase {
         estado_expediente.descripcion AS expediente_estado,
         identificacion_expediente.abreviatura AS expediente_tipo_identificacion,
         e.numero_identificacion AS expediente_numero_identificacion, e.nombre_completo AS expediente_nombre_completo
-      FROM remisiones_ext r
+      FROM remisiones_externas r
       JOIN m_periodos p ON p.id = r.periodo_id
       JOIN eps ON eps.id = r.eps_id
       JOIN m_tipos_identificacion t ON t.id = r.tipo_identificacion_id
@@ -94,7 +94,7 @@ export class RemisionesExtUseCase {
       LEFT JOIN m_motivos m ON m.id = r.motivo_id
       LEFT JOIN m_parentescos parentesco ON parentesco.id = r.acudiente_parentesco_id
       LEFT JOIN usuarios usuario ON usuario.id = r.usuario_id
-      JOIN expedientes_remisiones_ext er ON er.remisiones_ext_id = r.id
+      JOIN expedientes_remisiones_externas er ON er.remisiones_externas_id = r.id
       JOIN expedientes e ON e.id = er.expediente_id
       JOIN m_estados_expediente estado_expediente ON estado_expediente.id = e.estado_id
       JOIN m_tipos_identificacion identificacion_expediente ON identificacion_expediente.id = e.tipo_identificacion_id
@@ -112,7 +112,7 @@ export class RemisionesExtUseCase {
         estado_expediente.descripcion AS expediente_estado,
         identificacion_expediente.abreviatura AS expediente_tipo_identificacion,
         e.numero_identificacion AS expediente_numero_identificacion, e.nombre_completo AS expediente_nombre_completo
-      FROM remisiones_ext r JOIN expedientes_remisiones_ext er ON er.remisiones_ext_id = r.id
+      FROM remisiones_externas r JOIN expedientes_remisiones_externas er ON er.remisiones_externas_id = r.id
       LEFT JOIN m_parentescos parentesco ON parentesco.id = r.acudiente_parentesco_id
       JOIN expedientes e ON e.id = er.expediente_id
       JOIN m_estados_expediente estado_expediente ON estado_expediente.id = e.estado_id
@@ -126,8 +126,8 @@ export class RemisionesExtUseCase {
   async notificaciones(id: number, propietarioId?: number) {
     const rows: { id: number | null; fecha: string | null; correo: string | null; usuario: string | null }[] = await this.dataSource.query(`
       SELECT n.id, to_char(n.fecha, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha, n.correo, u.usuario
-      FROM remisiones_ext r
-      LEFT JOIN remisiones_ext_notificaciones n ON n.remisiones_ext_id = r.id
+      FROM remisiones_externas r
+      LEFT JOIN remisiones_externas_notificaciones n ON n.remisiones_externas_id = r.id
       LEFT JOIN usuarios u ON u.id = n.usuario_id
       WHERE r.id = $1 AND ($2::integer IS NULL OR r.usuario_id = $2)
       ORDER BY n.fecha DESC, n.id DESC
@@ -149,8 +149,8 @@ export class RemisionesExtUseCase {
             er.expediente_id, p.descripcion AS periodo, eps.eps,
             t.descripcion AS tipo_identificacion, g.descripcion AS genero,
             m.descripcion AS motivo, parentesco.descripcion AS acudiente_parentesco, u.usuario
-          FROM remisiones_ext r
-          JOIN expedientes_remisiones_ext er ON er.remisiones_ext_id = r.id
+          FROM remisiones_externas r
+          JOIN expedientes_remisiones_externas er ON er.remisiones_externas_id = r.id
           JOIN m_periodos p ON p.id = r.periodo_id
           JOIN eps ON eps.id = r.eps_id
           JOIN m_tipos_identificacion t ON t.id = r.tipo_identificacion_id
@@ -170,14 +170,14 @@ export class RemisionesExtUseCase {
         await this.correo.enviarRemision(destinatario, id, variables, plantilla);
         aceptado = true;
         await manager.query(
-          'INSERT INTO remisiones_ext_notificaciones (remisiones_ext_id, correo, usuario_id) VALUES ($1, $2, $3)',
+          'INSERT INTO remisiones_externas_notificaciones (remisiones_externas_id, correo, usuario_id) VALUES ($1, $2, $3)',
           [id, destinatario, usuarioId],
         );
         return { mensaje: 'Notificación aceptada por el servidor de correo.' };
       });
     } catch (error) {
       if (!envioIniciado) throw error;
-      Logger.error(`No se pudo completar la notificación de la remisión ${id}; SMTP ${aceptado ? 'aceptó el destinatario' : 'no confirmó el resultado'}.`, RemisionesExtUseCase.name);
+      Logger.error(`No se pudo completar la notificación de la remisión ${id}; SMTP ${aceptado ? 'aceptó el destinatario' : 'no confirmó el resultado'}.`, RemisionesExternasUseCase.name);
       throw new ServiceUnavailableException(aceptado
         ? 'El servidor de correo aceptó el mensaje, pero no se pudo guardar el historial. No lo reenvíe sin verificar.'
         : 'No se pudo confirmar el envío del correo. Verifique con el destinatario antes de volver a intentarlo.');
@@ -208,10 +208,10 @@ export class RemisionesExtUseCase {
       if (!expedientes.length) throw new BadRequestException('El expediente no existe.');
       await this.validar(manager, dto, expedientes[0]);
       const rows: { id: number }[] = await manager.query(
-        `INSERT INTO remisiones_ext (${campos.join(', ')}, usuario_id) VALUES (${campos.map((_, i) => `$${i + 1}`).join(', ')}, $${campos.length + 1}) RETURNING id`,
+        `INSERT INTO remisiones_externas (${campos.join(', ')}, usuario_id) VALUES (${campos.map((_, i) => `$${i + 1}`).join(', ')}, $${campos.length + 1}) RETURNING id`,
         [...this.valores(dto), usuarioId],
       );
-      await manager.query('INSERT INTO expedientes_remisiones_ext (expediente_id, remisiones_ext_id) VALUES ($1, $2)', [dto.expediente_id, rows[0].id]);
+      await manager.query('INSERT INTO expedientes_remisiones_externas (expediente_id, remisiones_externas_id) VALUES ($1, $2)', [dto.expediente_id, rows[0].id]);
       return rows[0].id;
     });
     return this.buscar(id);
@@ -220,14 +220,14 @@ export class RemisionesExtUseCase {
   async actualizar(id: number, dto: RemisionExternaDto, propietarioId?: number) {
     await this.dataSource.transaction(async manager => {
       const rows: Record<string, unknown>[] = await manager.query(
-        'SELECT * FROM remisiones_ext WHERE id = $1 AND ($2::integer IS NULL OR usuario_id = $2) FOR UPDATE',
+        'SELECT * FROM remisiones_externas WHERE id = $1 AND ($2::integer IS NULL OR usuario_id = $2) FOR UPDATE',
         [id, propietarioId ?? null],
       );
       if (!rows.length) throw new NotFoundException('La remisión externa no existe.');
       if (!rows[0].activo) throw new BadRequestException('No se puede modificar una remisión inactiva.');
       await this.validar(manager, dto, rows[0]);
       await manager.query(
-        `UPDATE remisiones_ext SET ${campos.map((campo, i) => `${campo} = $${i + 2}`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
+        `UPDATE remisiones_externas SET ${campos.map((campo, i) => `${campo} = $${i + 2}`).join(', ')}, updated_at = CURRENT_TIMESTAMP WHERE id = $1`,
         [id, ...this.valores(dto)],
       );
     });
@@ -237,12 +237,12 @@ export class RemisionesExtUseCase {
   async eliminar(id: number, propietarioId?: number): Promise<void> {
     await this.dataSource.transaction(async manager => {
       const rows: { activo: boolean }[] = await manager.query(
-        'SELECT activo FROM remisiones_ext WHERE id = $1 AND ($2::integer IS NULL OR usuario_id = $2) FOR UPDATE',
+        'SELECT activo FROM remisiones_externas WHERE id = $1 AND ($2::integer IS NULL OR usuario_id = $2) FOR UPDATE',
         [id, propietarioId ?? null],
       );
       if (!rows.length) throw new NotFoundException('La remisión externa no existe.');
       if (!rows[0].activo) throw new BadRequestException('La remisión externa ya está eliminada.');
-      await manager.query('UPDATE remisiones_ext SET activo = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1', [id]);
+      await manager.query('UPDATE remisiones_externas SET activo = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1', [id]);
     });
   }
 }

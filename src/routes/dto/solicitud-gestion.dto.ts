@@ -1,6 +1,7 @@
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsInt, IsObject, IsString, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { DatosCitaDto } from './solicitud-cita.dto';
+import { normalizarMayusculas } from '../../common/normalizar-mayusculas';
 
 export class SolicitudGestionIdDto {
   @Type(() => Number) @IsInt() @Min(1) @Max(2147483647)
@@ -23,7 +24,7 @@ export class CrearSolicitudGestionDto {
   resultado_id: number;
 
   @ValidateIf((_object, value: unknown) => value !== undefined && value !== null)
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @Transform(normalizarMayusculas)
   @IsString() @MaxLength(100)
   medio?: string | null;
 

@@ -55,6 +55,14 @@ export class CorreoService {
       `${prueba.replace(/[\r\n]/g, ' ')} pendiente por aplicar - SIAP`, { solicitante, prueba, enlace });
   }
 
+  cargarNotificacionCita(): Promise<PlantillaCorreo | null> {
+    return this.cargarNotificacion('cita');
+  }
+
+  async enviarCita(destinatarios: string[], variables: Record<string, string>, plantilla: PlantillaCorreo): Promise<void> {
+    await this.enviarPlantilla(plantilla, destinatarios, `${variables.evento} - SIAP`, variables, 'cita');
+  }
+
   cargarNotificacionRemision(manager: EntityManager): Promise<PlantillaCorreo | null> {
     return this.cargarNotificacion('remision_externa', manager);
   }
@@ -84,7 +92,7 @@ export class CorreoService {
     return true;
   }
 
-  private async enviarPlantilla(plantilla: PlantillaCorreo, destinatario: string, asunto: string, variables: Record<string, string>, codigo: string): Promise<void> {
+  private async enviarPlantilla(plantilla: PlantillaCorreo, destinatario: string | string[], asunto: string, variables: Record<string, string>, codigo: string): Promise<void> {
     const html = plantilla.plantilla.replace(/\{\{([^{}]+)\}\}/g, (_texto, clave: string) => {
       if (!Object.hasOwn(variables, clave)) throw new Error(`Variable de plantilla desconocida: ${clave}`);
       return escaparHtml(variables[clave]);
@@ -92,12 +100,14 @@ export class CorreoService {
     await this.enviar(destinatario, asunto, { html, text: convert(html) }, plantilla.correos, codigo);
   }
 
-  private async enviar(destinatario: string, asunto: string, contenido: { html: string; text: string }, copias: string[] = [], codigo?: string): Promise<void> {
+  private async enviar(destinatario: string | string[], asunto: string, contenido: { html: string; text: string }, copias: string[] = [], codigo?: string): Promise<void> {
     const host = configuracion('SMTP_HOST');
     const puerto = Number(configuracion('SMTP_PORT'));
     const seguro = configuracion('SMTP_SECURE');
     if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) throw new Error('SMTP_PORT inválido');
     if (seguro !== 'true' && seguro !== 'false') throw new Error('SMTP_SECURE inválido');
+    const destinatariosEnvio = Array.isArray(destinatario) ? destinatario.map(correo => correo.toLowerCase()) : destinatario.toLowerCase();
+    const copiasEnvio = copias.map(correo => correo.toLowerCase());
 
     const transporte = nodemailer.createTransport({
       host,
@@ -111,23 +121,24 @@ export class CorreoService {
     });
     try {
       const resultado = await transporte.sendMail({
-        from: { name: configuracion('SMTP_FROM_NAME'), address: configuracion('SMTP_FROM') },
-        to: destinatario,
-        cc: copias,
+        from: { name: configuracion('SMTP_FROM_NAME'), address: configuracion('SMTP_FROM').toLowerCase() },
+        to: destinatariosEnvio,
+        cc: copiasEnvio,
         subject: asunto,
         ...contenido,
       });
-      if (!resultado.accepted.some((direccion: string) => direccion.toLowerCase() === destinatario.toLowerCase())) {
-        throw new Error('El servidor SMTP no aceptó el destinatario');
+      const destinatarios = Array.isArray(destinatariosEnvio) ? destinatariosEnvio : [destinatariosEnvio];
+      if (!destinatarios.every(esperado => resultado.accepted.some((direccion: string) => direccion.toLowerCase() === esperado))) {
+        throw new Error('El servidor SMTP no aceptó todos los destinatarios');
       }
       if (resultado.rejected.length) {
         Logger.warn('El servidor SMTP rechazó una o más copias del correo.', CorreoService.name);
       }
       if (codigo) {
         const aceptadas = new Set(resultado.accepted.map((direccion: string) => direccion.toLowerCase()));
-        const copiasAceptadas = copias.filter(copia => aceptadas.has(copia.toLowerCase())).length;
-        const detalle = `Notificación ${codigo}: SMTP aceptó ${copiasAceptadas} de ${copias.length} copias configuradas.`;
-        if (copiasAceptadas < copias.length) Logger.warn(detalle, CorreoService.name);
+        const copiasAceptadas = copiasEnvio.filter(copia => aceptadas.has(copia)).length;
+        const detalle = `Notificación ${codigo}: SMTP aceptó ${copiasAceptadas} de ${copiasEnvio.length} copias configuradas.`;
+        if (copiasAceptadas < copiasEnvio.length) Logger.warn(detalle, CorreoService.name);
         else Logger.log(detalle, CorreoService.name);
       }
     } finally {

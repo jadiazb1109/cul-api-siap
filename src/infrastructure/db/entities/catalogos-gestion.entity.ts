@@ -34,3 +34,6 @@ export class EstadoCitaEntity extends CatalogoGestionEntity {}
 
 @Entity('m_estados_expediente')
 export class EstadoExpedienteEntity extends CatalogoGestionEntity {}
+
+@Entity('m_estados_sesiones_csp')
+export class EstadoSesionCspEntity extends CatalogoGestionEntity {}

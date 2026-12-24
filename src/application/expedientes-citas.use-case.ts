@@ -3,6 +3,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { DatosCitaDto, GestionarCitaDto, HorarioCitaDto } from '../routes/dto/solicitud-cita.dto';
 import { CatalogosGestionUseCase } from './catalogos-gestion.use-case';
 import { SolicitudesCitasUseCase } from './solicitudes-citas.use-case';
+import { NotificacionCitaService } from './notificacion-cita.service';
 
 type CitaActual = {
   expediente_id: number; prioridad_id: number; profesional_id: number; estado_id: number;
@@ -15,6 +16,7 @@ export class ExpedientesCitasUseCase {
     private readonly dataSource: DataSource,
     private readonly catalogos: CatalogosGestionUseCase,
     private readonly solicitudesCitas: SolicitudesCitasUseCase,
+    private readonly notificacion: NotificacionCitaService,
   ) {}
 
   private validarHorario(datos: HorarioCitaDto): void {
@@ -185,8 +187,8 @@ export class ExpedientesCitasUseCase {
     return { cita: filas[0], opciones, opcionesGestion, periodo: periodo[0] ?? null, seguimientos };
   }
 
-  async gestionar(id: number, datos: GestionarCitaDto, usuarioId: number, soloPropia: boolean): Promise<void> {
-    await this.dataSource.transaction(async manager => {
+  async gestionar(id: number, datos: GestionarCitaDto, usuarioId: number, soloPropia: boolean) {
+    const notificacion = await this.dataSource.transaction(async manager => {
       const filas: CitaActual[] = await manager.query(`
         SELECT vinculo.expediente_id, cita.prioridad_id, cita.profesional_id, cita.estado_id,
           to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
@@ -232,6 +234,8 @@ export class ExpedientesCitasUseCase {
       `, [datos.tipo_id, datos.tipo_contacto_id, datos.resultado_id, datos.medio || null, datos.gestion, usuarioId, periodos[0].id, id]);
       await manager.query('INSERT INTO expedientes_gestiones (expediente_id, gestion_id) VALUES ($1, $2)',
         [actual.expediente_id, gestiones[0].id]);
+      return cambioHorario ? this.notificacion.preparar(manager, id, 'reprogramada') : null;
     });
+    return { correo_cita: notificacion ? await this.notificacion.enviar(notificacion) : null };
   }
 }

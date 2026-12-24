@@ -53,7 +53,7 @@ export class ExpedientesGestionesController {
   detalleGestion(@Param() params: CitaIdDto) { return this.citas.detalleGestion(params.id, null); }
 
   @Post('citas/:id/gestion')
-  @HttpCode(204)
+  @HttpCode(200)
   @RequierePermiso({ pagina_id: 12, codigo: 'expedientes_citas:gestion', requiere_configuracion: true })
   @ApiOperation({ summary: 'Gestionar una cita de expediente' })
   gestionar(@Param() params: CitaIdDto, @Body() datos: GestionarCitaDto, @Req() request: Request & { usuario: JwtPayload }) {

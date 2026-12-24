@@ -9,6 +9,7 @@ const campos = [
   'info_cuantos_hijos', 'info_familia_cambios_factor', 'info_familia_dinamica', 'info_seguridad_medica',
   'info_sisben', 'info_eps', 'info_diagnostico', 'info_tratamiento',
   'acudiente_nombre_completo', 'acudiente_telefono', 'acudiente_parentesco_id',
+  'acudiente_tipo_identificacion_id', 'acudiente_numero_identificacion', 'acudiente_correo', 'acudiente_direccion',
 ] as const;
 
 const referencias = [
@@ -20,6 +21,7 @@ const referencias = [
   ['genero_id', 'm_generos', 'El género'],
   ['programa_id', 'm_programas', 'El programa'],
   ['acudiente_parentesco_id', 'm_parentescos', 'El parentesco'],
+  ['acudiente_tipo_identificacion_id', 'm_tipos_identificacion', 'El tipo de identificación del acudiente'],
   ['info_eps', 'eps', 'La EPS'],
 ] as const;
 
@@ -107,7 +109,8 @@ export class ExpedientesUseCase {
 
   private valores(datos: GuardarExpedienteDto, anterior?: GuardarExpedienteDto): (string | number | boolean | null)[] {
     return campos.map(campo => {
-      if ((campo === 'acudiente_nombre_completo' || campo === 'acudiente_telefono' || campo === 'acudiente_parentesco_id' || campo === 'info_eps')
+      if ((campo === 'acudiente_nombre_completo' || campo === 'acudiente_telefono' || campo === 'acudiente_parentesco_id' || campo === 'info_eps'
+          || campo === 'acudiente_tipo_identificacion_id' || campo === 'acudiente_numero_identificacion' || campo === 'acudiente_correo' || campo === 'acudiente_direccion')
           && datos[campo] === undefined) return anterior?.[campo] ?? null;
       return datos[campo] ?? null;
     });

@@ -10,6 +10,7 @@ const variables: Record<string, string[]> = {
   test_pendiente: ['solicitante', 'prueba', 'enlace'],
   usuario_creado: ['nombre', 'usuario', 'clave', 'enlace'],
   usuario_clave_restablecida: ['nombre', 'usuario', 'clave', 'enlace'],
+  cita: ['evento', 'solicitante', 'fecha_inicio', 'fecha_fin', 'fecha_cita', 'hora_inicio', 'hora_fin', 'profesional'],
   remision_externa: [
     'id', 'fecha', 'expediente_id', 'periodo_id', 'periodo', 'eps_id', 'eps',
     'eps_contacto', 'eps_telefono', 'eps_correo', 'tipo_identificacion_id',
@@ -29,6 +30,7 @@ const obligatorias: Record<string, string[]> = {
   test_pendiente: ['enlace'],
   usuario_creado: ['usuario', 'clave'],
   usuario_clave_restablecida: ['clave'],
+  cita: ['evento', 'profesional'],
 };
 
 export function validarPlantillaNotificacion(codigo: string | null, plantilla: string, activo: boolean): string | null {
@@ -41,6 +43,13 @@ export function validarPlantillaNotificacion(codigo: string | null, plantilla: s
   if (activo && codigo) {
     for (const variable of obligatorias[codigo] ?? []) {
       if (!plantilla.includes(`{{${variable}}}`)) return `La plantilla debe incluir {{${variable}}}.`;
+    }
+    if (codigo === 'cita') {
+      const formatoAnterior = ['fecha_inicio', 'fecha_fin'].every(variable => plantilla.includes(`{{${variable}}}`));
+      const formatoSeparado = ['fecha_cita', 'hora_inicio', 'hora_fin'].every(variable => plantilla.includes(`{{${variable}}}`));
+      if (!formatoAnterior && !formatoSeparado) {
+        return 'La plantilla debe incluir {{fecha_cita}}, {{hora_inicio}} y {{hora_fin}}, o bien {{fecha_inicio}} y {{fecha_fin}}.';
+      }
     }
   }
   return null;
