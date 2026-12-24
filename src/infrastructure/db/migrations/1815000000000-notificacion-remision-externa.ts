@@ -6,8 +6,8 @@ export class NotificacionRemisionExterna1815000000000 implements MigrationInterf
     await queryRunner.query(`
       DO $$
       BEGIN
-        IF EXISTS (SELECT 1 FROM paginas WHERE (id = 28 AND ruta IS DISTINCT FROM 'admin/remisiones-ext')
-          OR (ruta = 'admin/remisiones-ext' AND id <> 28)) THEN
+        IF EXISTS (SELECT 1 FROM paginas WHERE (id = 28 AND ruta IS DISTINCT FROM 'admin/remisiones-ext' AND ruta IS DISTINCT FROM 'admin/remisiones-externas')
+          OR (ruta IN ('admin/remisiones-ext', 'admin/remisiones-externas') AND id <> 28)) THEN
           RAISE EXCEPTION 'La página o ruta de remisiones externas pertenece a otra página';
         END IF;
       END $$

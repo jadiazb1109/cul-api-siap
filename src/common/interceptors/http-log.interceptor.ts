@@ -95,9 +95,10 @@ export class HttpLogInterceptor implements NestInterceptor {
 
   private esSolicitudAsesoria(request: Request): boolean {
     return /^\/api\/(?:general|admin)\/solicitudes-asesoria(?:\/|$|-opciones\/?$)/i.test(request.path) ||
-      /^\/api\/admin\/profesional\/(?:solicitudes|citas|remisiones-ext|expedientes)(?:\/|$)/i.test(request.path) ||
+      /^\/api\/admin\/profesional\/(?:solicitudes|citas|remisiones-externas|expedientes|sesiones-csp)(?:\/|$)/i.test(request.path) ||
       /^\/api\/admin\/expedientes(?:\/|$|-opciones\/?$)/i.test(request.path) ||
-      /^\/api\/admin\/remisiones-ext(?:\/|$)/i.test(request.path) ||
+      /^\/api\/admin\/remisiones-externas(?:\/|$)/i.test(request.path) ||
+      /^\/api\/admin\/sesiones-csp(?:\/|$)/i.test(request.path) ||
       /^\/api\/admin\/agenda\/citas(?:\/|$)/i.test(request.path);
   }
 
@@ -106,12 +107,15 @@ export class HttpLogInterceptor implements NestInterceptor {
     if (/^\/api\/admin\/expedientes(?:\/|$|-opciones\/?$)/.test(path)) {
       return path.endsWith('-opciones') ? '/api/admin/expedientes-opciones' : '/api/admin/expedientes/:id';
     }
-    if (/^\/api\/admin\/remisiones-ext(?:\/|$)/.test(path)) {
+    if (/^\/api\/admin\/remisiones-externas(?:\/|$)/.test(path)) {
       if (/\/(?:expedientes|opciones)\/?$/.test(path)) return path.replace(/\/$/, '');
-      return '/api/admin/remisiones-ext/:id';
+      return '/api/admin/remisiones-externas/:id';
     }
-    if (/^\/api\/admin\/profesional\/remisiones-ext(?:\/|$)/.test(path)) {
-      return '/api/admin/profesional/remisiones-ext';
+    if (/^\/api\/admin\/profesional\/remisiones-externas(?:\/|$)/.test(path)) {
+      return '/api/admin/profesional/remisiones-externas';
+    }
+    if (/^\/api\/admin\/(?:profesional\/)?sesiones-csp(?:\/|$)/.test(path)) {
+      return path.startsWith('/api/admin/profesional/') ? '/api/admin/profesional/sesiones-csp' : '/api/admin/sesiones-csp';
     }
     if (/^\/api\/admin\/agenda\/citas(?:\/|$)/.test(path)) return '/api/admin/agenda/citas';
     if (/^\/api\/admin\/profesional\/(?:solicitudes|citas|expedientes)\/?$/.test(path)) return path.replace(/\/$/, '');

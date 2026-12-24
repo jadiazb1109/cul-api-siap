@@ -1,9 +1,9 @@
 import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, Equals, IsArray, IsBoolean, IsDefined, IsEmail, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateIf, ValidateNested } from 'class-validator';
 import { GuardarExpedienteDto } from './expediente.dto';
+import { normalizarMayusculas as mayusculas } from '../../common/normalizar-mayusculas';
 
 const limpiar = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
-const mayusculas = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toUpperCase() : value;
 
 class RespuestaPruebaDto {
   @IsInt() @Min(1) @Max(2147483647)
@@ -80,7 +80,7 @@ export class ActualizarSolicitudAsesoriaDto {
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
   motivo_id?: number | null;
 
-  @Transform(limpiar) @IsOptional() @IsString() @MinLength(1) @MaxLength(500)
+  @Transform(mayusculas) @IsOptional() @IsString() @MinLength(1) @MaxLength(500)
   motivo_descripcion?: string | null;
 
   @IsOptional() @IsInt() @Min(1) @Max(2147483647)
@@ -142,7 +142,7 @@ export class EnviarTestSolicitudDto {
   @IsInt() @Min(1) @Max(2147483647)
   prueba_id: number;
 
-  @Transform(limpiar) @IsEmail() @MaxLength(160)
+  @Transform(mayusculas) @IsEmail() @MaxLength(160)
   correo: string;
 }
 

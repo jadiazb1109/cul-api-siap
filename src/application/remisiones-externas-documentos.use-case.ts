@@ -6,12 +6,12 @@ import { CrearSolicitudDocumentoDto } from '../routes/dto/solicitud-documento.dt
 type Documento = { id: number; ruta: string; nombre_cargado: string; nombre_generado: string; activo: boolean };
 
 @Injectable()
-export class RemisionesExtDocumentosUseCase {
+export class RemisionesExternasDocumentosUseCase {
   constructor(private readonly dataSource: DataSource, private readonly archivos: DocumentosArchivoService) {}
 
   private async exigirRemision(id: number, manager?: EntityManager, activa = false, propietarioId?: number): Promise<void> {
     const rows: { activo: boolean }[] = await (manager ?? this.dataSource).query(
-      `SELECT activo FROM remisiones_ext WHERE id = $1 AND ($2::integer IS NULL OR usuario_id = $2)${manager ? ' FOR UPDATE' : ''}`,
+      `SELECT activo FROM remisiones_externas WHERE id = $1 AND ($2::integer IS NULL OR usuario_id = $2)${manager ? ' FOR UPDATE' : ''}`,
       [id, propietarioId ?? null],
     );
     if (!rows.length) throw new NotFoundException('La remisión externa no existe.');
@@ -25,14 +25,14 @@ export class RemisionesExtDocumentosUseCase {
   async listar(remisionId: number, propietarioId?: number) {
     await this.exigirRemision(remisionId, undefined, false, propietarioId);
     return this.dataSource.query(`
-      SELECT enlace.id, enlace.documento_id, enlace.remisiones_ext_id, d.fecha, d.tipo_id,
+      SELECT enlace.id, enlace.documento_id, enlace.remisiones_externas_id, d.fecha, d.tipo_id,
         d.usuario_id, d.descripcion, d.ruta, d.nombre_cargado, d.nombre_generado,
         d.activo, t.descripcion AS tipo, u.usuario
-      FROM remisiones_ext_documentos enlace JOIN documentos d ON d.id = enlace.documento_id
-      JOIN remisiones_ext r ON r.id = enlace.remisiones_ext_id
+      FROM remisiones_externas_documentos enlace JOIN documentos d ON d.id = enlace.documento_id
+      JOIN remisiones_externas r ON r.id = enlace.remisiones_externas_id
       JOIN m_tipos_documentos t ON t.id = d.tipo_id
       LEFT JOIN usuarios u ON u.id = d.usuario_id
-      WHERE enlace.remisiones_ext_id = $1 AND ($2::integer IS NULL OR r.usuario_id = $2)
+      WHERE enlace.remisiones_externas_id = $1 AND ($2::integer IS NULL OR r.usuario_id = $2)
       ORDER BY d.fecha DESC, enlace.id DESC
     `, [remisionId, propietarioId ?? null]);
   }
@@ -57,7 +57,7 @@ export class RemisionesExtDocumentosUseCase {
           VALUES ($1, $2, $3, $4, $5, $6) RETURNING id
         `, [datos.tipo_id, usuarioId, datos.descripcion?.trim() ?? '', guardado.ruta, guardado.nombre_cargado, guardado.nombre_generado]);
         const [enlace]: { id: number }[] = await manager.query(`
-          INSERT INTO remisiones_ext_documentos (remisiones_ext_id, documento_id) VALUES ($1, $2) RETURNING id
+          INSERT INTO remisiones_externas_documentos (remisiones_externas_id, documento_id) VALUES ($1, $2) RETURNING id
         `, [remisionId, documento.id]);
         registrado = true;
         return { id: enlace.id };
@@ -67,7 +67,7 @@ export class RemisionesExtDocumentosUseCase {
         await this.archivos.retirar(guardado);
         throw error;
       }
-      Logger.error('No se pudo confirmar el registro del documento de remisión; se conservó el archivo.', RemisionesExtDocumentosUseCase.name);
+      Logger.error('No se pudo confirmar el registro del documento de remisión; se conservó el archivo.', RemisionesExternasDocumentosUseCase.name);
       throw new InternalServerErrorException('No se pudo confirmar la carga. Verifique la lista antes de intentar nuevamente.');
     }
   }
@@ -75,9 +75,9 @@ export class RemisionesExtDocumentosUseCase {
   private async buscar(remisionId: number, id: number, propietarioId?: number): Promise<Documento> {
     const rows: Documento[] = await this.dataSource.query(`
       SELECT enlace.id, d.ruta, d.nombre_cargado, d.nombre_generado, d.activo
-      FROM remisiones_ext_documentos enlace JOIN documentos d ON d.id = enlace.documento_id
-      JOIN remisiones_ext r ON r.id = enlace.remisiones_ext_id
-      WHERE enlace.remisiones_ext_id = $1 AND enlace.id = $2 AND ($3::integer IS NULL OR r.usuario_id = $3)
+      FROM remisiones_externas_documentos enlace JOIN documentos d ON d.id = enlace.documento_id
+      JOIN remisiones_externas r ON r.id = enlace.remisiones_externas_id
+      WHERE enlace.remisiones_externas_id = $1 AND enlace.id = $2 AND ($3::integer IS NULL OR r.usuario_id = $3)
     `, [remisionId, id, propietarioId ?? null]);
     if (!rows.length) throw new NotFoundException('El documento no existe en esta remisión.');
     return rows[0];
@@ -94,13 +94,13 @@ export class RemisionesExtDocumentosUseCase {
         WITH actualizado AS (
           UPDATE documentos SET activo = FALSE, updated_at = CURRENT_TIMESTAMP
           WHERE activo = TRUE AND id IN (
-            SELECT documento_id FROM remisiones_ext_documentos WHERE remisiones_ext_id = $1 AND id = $2
+            SELECT documento_id FROM remisiones_externas_documentos WHERE remisiones_externas_id = $1 AND id = $2
           ) RETURNING id
         ) SELECT id FROM actualizado
       `, [remisionId, id]);
       if (rows.length) return;
       const existente: { id: number }[] = await manager.query(
-        'SELECT id FROM remisiones_ext_documentos WHERE remisiones_ext_id = $1 AND id = $2', [remisionId, id],
+        'SELECT id FROM remisiones_externas_documentos WHERE remisiones_externas_id = $1 AND id = $2', [remisionId, id],
       );
       if (!existente.length) throw new NotFoundException('El documento no existe en esta remisión.');
       throw new BadRequestException('El documento ya está eliminado.');

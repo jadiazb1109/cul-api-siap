@@ -7,13 +7,14 @@ import { ProfesionalEntity } from '../infrastructure/db/entities/profesional.ent
 import { SolicitudAsesoriaEntity } from '../infrastructure/db/entities/solicitud-asesoria.entity';
 import { ActualizarCitaDto, DatosCitaDto, DisponibilidadCitaDto, GestionarCitaDto, HorarioCitaDto } from '../routes/dto/solicitud-cita.dto';
 import { CatalogosGestionUseCase } from './catalogos-gestion.use-case';
+import { NotificacionCitaService } from './notificacion-cita.service';
 
 type CruceCita = { fecha_inicio: string; fecha_fin: string };
 type CruceProfesional = CruceCita & { solicitud_id: number | null; expediente_id: number | null; origen: 'solicitud' | 'expediente'; estado: string };
 
 @Injectable()
 export class SolicitudesCitasUseCase {
-  constructor(private readonly dataSource: DataSource, private readonly catalogos: CatalogosGestionUseCase) {}
+  constructor(private readonly dataSource: DataSource, private readonly catalogos: CatalogosGestionUseCase, private readonly notificacion: NotificacionCitaService) {}
 
   private validarHorario(inicio: string, fin: string): void {
     if (fin <= inicio) throw new BadRequestException('La fecha final debe ser posterior a la fecha inicial.');
@@ -197,11 +198,12 @@ export class SolicitudesCitasUseCase {
     return id;
   }
 
-  async actualizar(id: number, datos: ActualizarCitaDto, usuarioId: number): Promise<void> {
-    await this.dataSource.transaction(manager => this.actualizarEnTransaccion(manager, id, datos, usuarioId));
+  async actualizar(id: number, datos: ActualizarCitaDto, usuarioId: number) {
+    const resultado = await this.dataSource.transaction(manager => this.actualizarEnTransaccion(manager, id, datos, usuarioId));
+    return { correo_cita: resultado.notificacion ? await this.notificacion.enviar(resultado.notificacion) : null };
   }
 
-  private async actualizarEnTransaccion(manager: EntityManager, id: number, datos: ActualizarCitaDto, usuarioId: number, profesionalUsuarioId: number | null = null, gestion = false): Promise<number> {
+  private async actualizarEnTransaccion(manager: EntityManager, id: number, datos: ActualizarCitaDto, usuarioId: number, profesionalUsuarioId: number | null = null, gestion = false) {
       const filas: { solicitud_id: number; prioridad_id: number; profesional_id: number; estado_id: number; fecha_inicio: string; fecha_fin: string; activo: boolean; reprogramada: boolean; observaciones: string }[] = await manager.query(`
         SELECT gestion.solicitud_id, cita.prioridad_id, cita.profesional_id, cita.estado_id,
           to_char(cita.fecha_inicio, 'YYYY-MM-DD"T"HH24:MI:SS') AS fecha_inicio,
@@ -236,7 +238,7 @@ export class SolicitudesCitasUseCase {
           VALUES ($1, $2, $3, $4::timestamp, $5::timestamp)
         `, [id, datos.id_estado, usuarioId, datos.fecha_inicio, datos.fecha_fin]);
       }
-      return cita.solicitud_id;
+      return { solicitudId: cita.solicitud_id, notificacion: cambioHorario ? await this.notificacion.preparar(manager, id, 'reprogramada') : null };
   }
 
   async detalleGestion(id: number, usuarioId: number | null) {
@@ -300,8 +302,8 @@ export class SolicitudesCitasUseCase {
     return { cita: citas[0], opciones, opcionesGestion, periodo, seguimientos };
   }
 
-  async gestionar(id: number, datos: GestionarCitaDto, usuarioId: number, soloPropia: boolean): Promise<void> {
-    await this.dataSource.transaction(async manager => {
+  async gestionar(id: number, datos: GestionarCitaDto, usuarioId: number, soloPropia: boolean) {
+    const notificacion = await this.dataSource.transaction(async manager => {
       const periodo = await manager.findOne(PeriodoEntity, {
         where: { es_actual: true, activo: true }, lock: { mode: 'pessimistic_read' },
       });
@@ -314,15 +316,17 @@ export class SolicitudesCitasUseCase {
       if (!tipo) throw new BadRequestException('El tipo de gestión no existe o está inactivo.');
       if (!contacto) throw new BadRequestException('El tipo de contacto no existe o está inactivo.');
       if (!resultado) throw new BadRequestException('El resultado de gestión no existe o está inactivo.');
-      const solicitudId = await this.actualizarEnTransaccion(manager, id, { ...datos, reprogramada: datos.reprogramar }, usuarioId, soloPropia ? usuarioId : null, true);
+      const citaActualizada = await this.actualizarEnTransaccion(manager, id, { ...datos, reprogramada: datos.reprogramar }, usuarioId, soloPropia ? usuarioId : null, true);
       const gestiones: { id: number }[] = await manager.query(`
         INSERT INTO gestiones
           (tipo_id, tipo_contacto_id, resultado_id, medio, agendo_cita, gestion, activo, usuario_id, periodo_id, cita_id)
         VALUES ($1, $2, $3, $4, TRUE, $5, TRUE, $6, $7, $8) RETURNING id
       `, [datos.tipo_id, datos.tipo_contacto_id, datos.resultado_id, datos.medio || null, datos.gestion, usuarioId, periodo.id, id]);
       await manager.query('INSERT INTO solicitudes_gestiones (solicitud_id, gestion_id) VALUES ($1, $2)',
-        [solicitudId, gestiones[0].id]);
+        [citaActualizada.solicitudId, gestiones[0].id]);
+      return citaActualizada.notificacion;
     });
+    return { correo_cita: notificacion ? await this.notificacion.enviar(notificacion) : null };
   }
 
   async historial(id: number, usuarioId?: number, soloActiva = false) {

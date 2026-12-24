@@ -55,7 +55,7 @@ export class AgendaController {
   detalleGestionExpediente(@Param() params: CitaIdDto) { return this.expedientes.detalleGestion(params.id, null); }
 
   @Post('citas/expedientes/:id/gestion')
-  @HttpCode(204)
+  @HttpCode(200)
   @RequierePermiso({ pagina_id: 12, codigo: 'expedientes_citas:gestion', requiere_configuracion: true })
   @ApiOperation({ summary: 'Gestionar una cita de expediente' })
   gestionarExpediente(@Param() params: CitaIdDto, @Body() datos: GestionarCitaDto, @Req() request: Request & { usuario: JwtPayload }) {
@@ -73,7 +73,7 @@ export class AgendaController {
   detalleGestion(@Param() params: CitaIdDto) { return this.citas.detalleGestion(params.id, null); }
 
   @Post('citas/:id/gestion')
-  @HttpCode(204)
+  @HttpCode(200)
   @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_citas:gestion', requiere_configuracion: true })
   @ApiOperation({ summary: 'Actualizar una cita y adicionar su gestión' })
   gestionar(@Param() params: CitaIdDto, @Body() datos: GestionarCitaDto, @Req() request: Request & { usuario: JwtPayload }) {

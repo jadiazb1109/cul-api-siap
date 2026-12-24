@@ -37,7 +37,7 @@ export class SolicitudesGestionesController {
   buscarCita(@Param() params: CitaIdDto) { return this.citas.buscar(params.id); }
 
   @Put('citas/:id')
-  @HttpCode(204)
+  @HttpCode(200)
   @RequierePermiso({ pagina_id: 11, codigo: 'solicitudes_asesoria:modificar' })
   @ApiOperation({ summary: 'Actualizar una cita; modificar horario requiere reprogramada' })
   @ApiBody({ schema: { type: 'object', additionalProperties: false,
@@ -49,7 +49,7 @@ export class SolicitudesGestionesController {
       reprogramada: { type: 'boolean' },
     },
   } })
-  @ApiNoContentResponse({ description: 'Cita actualizada' })
+  @ApiOkResponse({ description: 'Cita actualizada; correo_cita indica el resultado de la notificación, o null si no cambió el horario' })
   actualizarCita(@Param() params: CitaIdDto, @Body() datos: ActualizarCitaDto, @Req() request: Request & { usuario: JwtPayload }) {
     return this.citas.actualizar(params.id, datos, request.usuario.sub);
   }
